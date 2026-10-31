@@ -84,6 +84,12 @@ export interface CreateAndUpdateRequest {
   disconnect?: Record<string, any>;
   singlePageData?: boolean;
   forceUpdate?: boolean;
+  /**
+   * Secured updates default to delta mode. Pass false when replacing a
+   * repeated field outright. Delta mode matches rows by `_id` and rejects
+   * a stored row list it cannot index.
+   */
+  deltaUpdate?: boolean;
 }
 
 /** Project end-user from engine system DB (table project_users). */

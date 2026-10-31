@@ -76,7 +76,17 @@ const schema = {
 
 describe('buildCodegenConfigFromSchema', () => {
   it('discovers models, nested fields, and only bounded relations', () => {
-    const config = buildCodegenConfigFromSchema(schema, { schemaPath: 'schema.json' });
+    const config = buildCodegenConfigFromSchema(schema, {
+      schemaPath: 'schema.json',
+      relationPolicy: {
+        category: {
+          brand: 'id data { name }',
+          returnable_item: 'id data { name average_price stock_quantity }',
+          ledger_account: 'id data { name }',
+          variant_list: 'id data { identifier }',
+        },
+      },
+    });
     const productModel = config.models.find((model) => model.name === 'product');
     const categoryModel = config.models.find((model) => model.name === 'category');
     const ledger = config.models.find((model) => model.name === 'ledger_account');
@@ -103,6 +113,67 @@ describe('buildCodegenConfigFromSchema', () => {
     });
     expect(ledger?.connectionFields?.order_list).toBeUndefined();
     expect(JSON.stringify(config)).not.toContain('order_list');
+  });
+
+  it('selects only live relations configured by caller policy', () => {
+    const foodOrder = objectType('FoodOrder', [
+      field('id', typeRef('SCALAR', 'ID')),
+      field('food_list', typeRef('LIST', undefined, typeRef('OBJECT', 'Food'))),
+      field('customer', typeRef('OBJECT', 'Customer')),
+      field('chef', typeRef('OBJECT', 'Employee')),
+      field('waiter', typeRef('OBJECT', 'Employee')),
+      field('location', typeRef('OBJECT', 'Location')),
+      field('branch', typeRef('OBJECT', 'Branch')),
+      field('payment_list', typeRef('LIST', undefined, typeRef('OBJECT', 'Payment'))),
+    ]);
+    const config = buildCodegenConfigFromSchema(
+      {
+        data: {
+          __schema: {
+            queryType: { name: 'Query' },
+            types: [
+              objectType('Query', [
+                field('foodOrderList', typeRef('OBJECT', 'FoodOrderList'), [
+                  { name: 'relation' },
+                  { name: 'where' },
+                ]),
+              ]),
+              objectType('Food_Order_Raw_Model', [
+                field('total_amount', typeRef('SCALAR', 'Float')),
+              ]),
+              foodOrder,
+            ],
+          },
+        },
+      },
+      {
+        schemaPath: 'schema.json',
+        relationPolicy: {
+          food_order: {
+            food_list: 'id data { name price sizes { size price } }',
+            customer: 'id data { name phone age gender }',
+            chef: 'id data { full_name }',
+            waiter: 'id data { full_name }',
+            location: 'id data { name type }',
+            branch: 'id data { name code }',
+            missing_relation: 'id data { name }',
+          },
+        },
+      },
+    );
+    expect(config.models.find((model) => model.name === 'food_order')?.connectionFields).toEqual({
+      food_list: 'id data { name price sizes { size price } }',
+      customer: 'id data { name phone age gender }',
+      chef: 'id data { full_name }',
+      waiter: 'id data { full_name }',
+      location: 'id data { name type }',
+      branch: 'id data { name code }',
+    });
+  });
+
+  it('defaults to no hardcoded app relations when no policy is provided', () => {
+    const config = buildCodegenConfigFromSchema(schema, { schemaPath: 'schema.json' });
+    expect(config.models.every((model) => !model.connectionFields)).toBe(true);
   });
 
   it('rejects a model that is not in the published schema', () => {

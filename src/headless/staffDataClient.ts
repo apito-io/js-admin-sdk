@@ -322,6 +322,10 @@ export class ApitoStaffDataClient extends ApitoClient {
         ...(request.connect ? { connect: request.connect } : {}),
         ...(request.disconnect ? { disconnect: request.disconnect } : {}),
       },
+      meta:
+        request.deltaUpdate === undefined
+          ? undefined
+          : { deltaUpdate: request.deltaUpdate },
     });
     return result.data as unknown as DefaultDocumentStructure;
   }

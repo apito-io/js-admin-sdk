@@ -24,6 +24,7 @@ export type SchemaModelPlanOptions = {
   models?: string[];
   includeRelations?: boolean;
   uiPackage?: string;
+  relationPolicy?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 };
 
 type TypeRef = {
@@ -129,8 +130,9 @@ function liveFieldNames(byName: Map<string, IntroType>, model: string): Set<stri
 function connectionFieldsFor(
   byName: Map<string, IntroType>,
   model: string,
+  policyMap: Readonly<Record<string, Readonly<Record<string, string>>>> = boundedRelationSelections,
 ): Record<string, string> | undefined {
-  const policy = boundedRelationSelections[model];
+  const policy = policyMap[model];
   if (!policy) return undefined;
   const live = liveFieldNames(byName, model);
   if (!live) return undefined;
@@ -154,6 +156,7 @@ export function buildCodegenConfigFromSchema(
   const byName = new Map(types.filter((t) => t.name).map((t) => [t.name as string, t]));
   const requested = (options.models ?? []).map((name) => name.trim()).filter(Boolean);
   const includeRelations = options.includeRelations !== false;
+  const policyMap = options.relationPolicy ?? boundedRelationSelections;
   const models: PlannedModel[] = [];
   const seen = new Set<string>();
 
@@ -175,7 +178,7 @@ export function buildCodegenConfigFromSchema(
       supportsConnection: (field.args ?? []).some((arg) => arg.name === 'relation'),
     };
     if (includeRelations) {
-      const connections = connectionFieldsFor(byName, name);
+      const connections = connectionFieldsFor(byName, name, policyMap);
       if (connections) planned.connectionFields = connections;
     }
     models.push(planned);
@@ -194,7 +197,7 @@ export function buildCodegenConfigFromSchema(
     seen.add(name);
     const planned: PlannedModel = { name, fields, supportsConnection: false };
     if (includeRelations) {
-      const connections = connectionFieldsFor(byName, name);
+      const connections = connectionFieldsFor(byName, name, policyMap);
       if (connections) planned.connectionFields = connections;
     }
     models.push(planned);
