@@ -76,6 +76,20 @@ export {
 } from './headless/fetcher';
 export { apitoGraphQLRequest } from './headless/graphqlRequest';
 export {
+  ApitoSubscriptionClient,
+  applyModelChange,
+  modelChangeFromPayload,
+  startRefetchOnChange,
+  startWatchList,
+} from './subscription';
+export type {
+  ApitoSubscriptionClientOptions,
+  ConnectSubscriptionSocket,
+  ModelChangeEvent,
+  ModelChangeKind,
+  SubscriptionSocket,
+} from './subscription';
+export {
   createApitoResourceClient,
   type ApitoResourceClient,
   type ApitoResourceListParams,

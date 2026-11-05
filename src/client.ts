@@ -36,6 +36,9 @@ import {
   ProjectTenantSubscription,
   ProjectTenantInvoice,
   ProjectPaymentProviders,
+  PaymentTransaction,
+  BeginHostedPaymentParams,
+  BeginTenantHostedPaymentParams,
   SubmitCustomPaymentParams,
   UpdateProjectPaymentProvidersParams,
   ListTenantSubscribersResponse,
@@ -79,6 +82,26 @@ export function deriveSystemAPIBaseURL(graphqlURL: string): string {
   let u = graphqlURL.trim().replace(/\/$/, '');
   u = u.replace(/\/system\/graphql$/, '').replace(/\/secured\/graphql$/, '');
   return u.replace(/\/$/, '');
+}
+
+export function parsePaymentTransaction(raw: unknown): PaymentTransaction {
+  const json =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const nested = json.transaction;
+  const row =
+    nested && typeof nested === 'object'
+      ? (nested as Record<string, unknown>)
+      : json;
+  const id = String(row.id ?? json.transaction_id ?? row.transaction_id ?? '').trim();
+  if (!id) {
+    throw new ValidationError('checkout returned no transaction');
+  }
+  const redirect = json.redirect_url ?? row.redirect_url;
+  return {
+    transaction_id: id,
+    status: String(row.status ?? json.status ?? ''),
+    redirect_url: typeof redirect === 'string' && redirect ? redirect : undefined,
+  };
 }
 
 /**
@@ -823,36 +846,36 @@ export class ApitoClient implements InjectedDBOperationInterface {
       );
     }
     if (
+      params.subscriptionDiscount !== undefined &&
+      (!Number.isFinite(params.subscriptionDiscount) || params.subscriptionDiscount < 0)
+    ) {
+      throw new ValidationError('subscriptionDiscount must be >= 0');
+    }
+    if (
       params.name === undefined &&
       params.data === undefined &&
       params.domain === undefined &&
-      params.partnerId === undefined
+      params.partnerId === undefined &&
+      params.subscriptionDiscount === undefined
     ) {
       throw new ValidationError('at least one field must be provided');
     }
     const includePartner = params.partnerId !== undefined;
-    const query = includePartner
-      ? `
-      mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String, $partner_id: String) {
-        updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain, partner_id: $partner_id) {
+    const includeDiscount = params.subscriptionDiscount !== undefined;
+    const discountArg = includeDiscount ? ', $subscription_discount: Float' : '';
+    const discountField = includeDiscount ? ', subscription_discount: $subscription_discount' : '';
+    const discountSelect = includeDiscount ? '\n          subscription_discount' : '';
+    const partnerArg = includePartner ? ', $partner_id: String' : '';
+    const partnerField = includePartner ? ', partner_id: $partner_id' : '';
+    const partnerSelect = includePartner ? '\n          partner_id' : '';
+    const query = `
+      mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String${partnerArg}${discountArg}) {
+        updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain${partnerField}${discountField}) {
           id
           name
           status
           domain
-          plan_tier
-          partner_id
-          data
-        }
-      }
-    `
-      : `
-      mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String) {
-        updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain) {
-          id
-          name
-          status
-          domain
-          plan_tier
+          plan_tier${partnerSelect}${discountSelect}
           data
         }
       }
@@ -862,6 +885,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params.data !== undefined) variables.data = params.data;
     if (params.domain !== undefined) variables.domain = params.domain;
     if (includePartner) variables.partner_id = params.partnerId;
+    if (includeDiscount) variables.subscription_discount = params.subscriptionDiscount;
     const response = await this.executeGraphQL(query, variables);
     const row = response.data?.updateTenant as
       TenantCatalogSearchRow | undefined;
@@ -2345,6 +2369,126 @@ export class ApitoClient implements InjectedDBOperationInterface {
       );
     }
     return row;
+  }
+
+  /**
+   * OSS hosted checkout. The body has no amount. The engine prices the product.
+   */
+  async beginHostedPayment(
+    params: BeginHostedPaymentParams
+  ): Promise<PaymentTransaction> {
+    const projectId = params.projectId.trim();
+    const provider = params.provider.trim();
+    if (!projectId || !provider) {
+      throw new ValidationError('projectId and provider are required');
+    }
+    const path = `/system/v1/payments/projects/${encodeURIComponent(projectId)}/providers/${encodeURIComponent(provider)}/checkout`;
+    const body: Record<string, unknown> = {
+      flow: (params.flow ?? 'one_time').trim() || 'one_time',
+    };
+    const productKey = params.productKey?.trim();
+    if (productKey) body.product_key = productKey;
+    const idempotencyKey = params.idempotencyKey?.trim();
+    if (idempotencyKey) body.idempotency_key = idempotencyKey;
+    const raw = await this.executeProjectPayment<Record<string, unknown>>(
+      'POST',
+      path,
+      { jsonBody: body, projectId }
+    );
+    return parsePaymentTransaction(raw);
+  }
+
+  /**
+   * Pro tenant checkout on `/secured/graphql`.
+   * The signed-in app-user `ak_` session is the credential, same as `myProjectPlans`.
+   * A login bootstrap key never reaches this field. The client does not send an amount.
+   */
+  async beginTenantHostedPayment(
+    params: BeginTenantHostedPaymentParams
+  ): Promise<PaymentTransaction> {
+    const projectId = params.projectId.trim();
+    const tenantId = params.tenantId.trim();
+    const provider = params.provider.trim();
+    if (!projectId || !tenantId || !provider) {
+      throw new ValidationError('projectId, tenantId, and provider are required');
+    }
+    const query = `
+      query BeginMyHostedPayment($provider: String!, $plan_tier: String, $product_key: String, $flow: String, $client_platform: String) {
+        beginMyHostedPayment(provider: $provider, plan_tier: $plan_tier, product_key: $product_key, flow: $flow, client_platform: $client_platform) {
+          transaction_id
+          redirect_url
+          status
+        }
+      }
+    `;
+    const variables: Record<string, unknown> = {
+      provider,
+      flow: (params.flow ?? 'one_time').trim() || 'one_time',
+    };
+    const planTier = params.planTier?.trim();
+    if (planTier) variables.plan_tier = planTier;
+    const productKey = params.productKey?.trim();
+    if (productKey) variables.product_key = productKey;
+    const platform = params.clientPlatform?.trim();
+    if (platform) variables.client_platform = platform;
+    const response = await this.executeGraphQL(query, variables, {
+      projectId,
+      tenantId,
+    });
+    return parsePaymentTransaction(response.data?.beginMyHostedPayment);
+  }
+
+  /**
+   * Status of one checkout owned by the signed-in tenant.
+   * Same auth plane as [beginTenantHostedPayment]: the app-user `ak_` session.
+   */
+  async getMyPaymentTransaction(params: {
+    projectId: string;
+    tenantId: string;
+    transactionId: string;
+  }): Promise<PaymentTransaction> {
+    const projectId = params.projectId.trim();
+    const tenantId = params.tenantId.trim();
+    const transactionId = params.transactionId.trim();
+    if (!projectId || !tenantId || !transactionId) {
+      throw new ValidationError(
+        'projectId, tenantId, and transactionId are required'
+      );
+    }
+    const query = `
+      query MyPaymentTransaction($transaction_id: String!) {
+        myPaymentTransaction(transaction_id: $transaction_id) {
+          transaction_id
+          redirect_url
+          status
+        }
+      }
+    `;
+    const response = await this.executeGraphQL(
+      query,
+      { transaction_id: transactionId },
+      { projectId, tenantId }
+    );
+    return parsePaymentTransaction(response.data?.myPaymentTransaction);
+  }
+
+  /** OSS ledger read for one transaction. */
+  async getPaymentTransaction(
+    projectId: string,
+    transactionId: string
+  ): Promise<PaymentTransaction> {
+    const pid = projectId.trim();
+    const tid = transactionId.trim();
+    if (!pid || !tid) {
+      throw new ValidationError('projectId and transactionId are required');
+    }
+    const path = `/system/v1/payments/projects/${encodeURIComponent(pid)}/transactions/${encodeURIComponent(tid)}`;
+    const raw = await this.executeProjectPayment<Record<string, unknown>>(
+      'GET',
+      path,
+      { projectId: pid }
+    );
+    return parsePaymentTransaction(raw);
   }
 
   /** Verify a store purchase and upsert the tenant subscription ledger row. */

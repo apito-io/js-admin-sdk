@@ -397,6 +397,24 @@ describe('ApitoClient', () => {
       spy.mockRestore();
     });
 
+    it('updateTenant sends subscriptionDiscount and rejects a negative one', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      await expect(
+        client.updateTenant('t1', { subscriptionDiscount: -1 })
+      ).rejects.toBeInstanceOf(ValidationError);
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { updateTenant: { id: 't1', subscription_discount: 300 } },
+      } as any);
+      await client.updateTenant('t1', { subscriptionDiscount: 300 });
+      expect(spy.mock.calls[0][1]).toMatchObject({ subscription_discount: 300 });
+      expect(String(spy.mock.calls[0][0])).toContain('subscription_discount');
+      expect(String(spy.mock.calls[0][0])).not.toContain('plan_tier:');
+      spy.mockRestore();
+    });
+
     it('updateTenant without partnerId omits partner_id from the document', async () => {
       const client = new ApitoClient({
         baseURL: BaseURL,

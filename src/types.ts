@@ -207,6 +207,8 @@ export interface TenantCatalogSearchRow {
   domain?: string;
   /** Control-plane plan: free | paid | paid_plus | ultra */
   plan_tier?: string;
+  /** Operator amount off the catalog price of plan_tier. Default 0. */
+  subscription_discount?: number;
   /**
    * Workspace partner id (Direct when empty). Console / Udbhabon Admin select this.
    * Client apps (Astro, Flutter) never request it — omit `includePartner`.
@@ -265,6 +267,8 @@ export interface UpdateTenantParams {
   domain?: string;
   /** Workspace partner id. Empty defaults to Direct. Console / Udbhabon Admin only. */
   partnerId?: string;
+  /** Operator amount off the catalog price of plan_tier. Must be >= 0. */
+  subscriptionDiscount?: number;
   /**
    * @deprecated Engine rejects `plan_tier` on `updateTenant` (ledger-driven entitlement).
    * Passing this throws client-side; use createTenantSubscription / cancel / Play verify.
@@ -335,6 +339,7 @@ export interface ProjectTenantInvoice {
   subscription_id?: string;
   project_id?: string;
   tenant_id?: string;
+  plan_tier?: string;
   amount?: number;
   currency?: string;
   status?: string;
@@ -360,6 +365,45 @@ export interface UpdateProjectPaymentProvidersParams {
   googlePlay?: Record<string, unknown>;
   paddle?: Record<string, unknown>;
   custom?: Record<string, unknown>;
+}
+
+/** Hosted checkout row. The browser redirect is not proof; `status` is. */
+export interface PaymentTransaction {
+  transaction_id: string;
+  redirect_url?: string;
+  status: string;
+}
+
+export function paymentStatusIsTerminal(status: string | undefined): boolean {
+  switch ((status ?? '').trim()) {
+    case 'succeeded':
+    case 'failed':
+    case 'canceled':
+    case 'expired':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** OSS POST .../providers/:provider/checkout. The client does not send an amount. */
+export interface BeginHostedPaymentParams {
+  projectId: string;
+  provider: string;
+  flow?: string;
+  productKey?: string;
+  idempotencyKey?: string;
+}
+
+/** Secured `beginMyHostedPayment`. Price and tenant come from the server. */
+export interface BeginTenantHostedPaymentParams {
+  projectId: string;
+  tenantId: string;
+  provider: string;
+  planTier?: string;
+  productKey?: string;
+  flow?: string;
+  clientPlatform?: string;
 }
 
 /** Body for POST .../providers/custom/submit. The app-user session calls this. */
