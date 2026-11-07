@@ -1,3 +1,16 @@
+# Handoff — js-admin-sdk 2026-11-02
+
+## Discount argument
+
+- **Done:** `UpdateTenantParams.subscriptionDiscount`. Query includes the variable only when the caller sets it. `ProjectTenantInvoice.plan_tier` added. Git tag `v3.14.7`. Package version stays 3.14.5.
+- **Do not:** Bump the package version in this commit. Send `planTier` on `updateTenant`.
+
+## Hosted checkout and subscriptions
+
+- **Done:** Payment methods and socket client are in git tag `v3.14.7` on GitLab `master`. Jest `projectPayment.test.ts` passed.
+- **Not done:** npm publish. Package version stays 3.14.5. GitHub `master` was not updated. `.memory` is still local.
+- **Do not:** Add a payment poll helper. Include `.memory` in the public commit until asked.
+
 # Handoff — js-admin-sdk 2026-10-18
 
 ## Apache-2.0 identifier

@@ -4,6 +4,24 @@ Not git history — the *reasoning* behind changes. Newest on top.
 Format per entry: date, **Changed**, **Why**, **Affected**.
 
 ---
+## 2026-11-05 — git tag v3.14.7
+
+- **Changed:** Hosted checkout, optional `subscriptionDiscount`, invoice `plan_tier`, and `ApitoSubscriptionClient` are on GitLab tag `v3.14.7`.
+- **Why:** The engine payment release needs the matching admin client.
+- **Affected:** `src/client.ts`, `src/types.ts`, `src/subscription.ts`, `src/index.ts`. Package version stays 3.14.5. `.memory` is not in that commit. GitHub push was rejected.
+
+## 2026-11-02 — optional subscription discount
+
+- **Changed:** `updateTenant` can write `subscription_discount`. Invoice type gained `plan_tier`.
+- **Why:** The operator deal is not a shop field, and the plans page needs the plan name on each invoice.
+- **Affected:** `src/client.ts`, `src/types.ts`. Package version stays 3.14.5. Shipped later in `v3.14.7`.
+
+## 2026-11-01 — hosted checkout and GraphQL subscriptions
+
+- **Changed:** Added the four hosted payment calls and a ticket-based subscription client with list watch helpers.
+- **Why:** Suchok and the Flutter SDK share one engine. JS had tenant ledger calls but no checkout or socket.
+- **Affected:** `src/client.ts`, `src/types.ts`, `src/subscription.ts`, `dist`. Version stays 3.14.5. Ask before commit or `./command.sh save`.
+
 ## 2026-10-18 — npm license identifier
 
 - **Changed:** `package.json` license is Apache-2.0. CHANGELOG records the move from MIT. README and CONTRIBUTING links point at apito.io/docs and the current Discord invite.
