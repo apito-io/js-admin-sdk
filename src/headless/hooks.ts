@@ -256,8 +256,11 @@ export function useFormPage(options: UseFormPageOptions) {
         ...(connect ? { connect } : {}),
       });
     },
-    onSuccess: () =>
-      void invalidateApitoQueriesAfterMutation(queryClient, options.resource),
+    onSuccess: () => {
+      queueMicrotask(() => {
+        void invalidateApitoQueriesAfterMutation(queryClient, options.resource);
+      });
+    },
   });
 
   const updateMutation = useMutation({
@@ -275,8 +278,11 @@ export function useFormPage(options: UseFormPageOptions) {
         ...(disconnect ? { disconnect } : {}),
       });
     },
-    onSuccess: () =>
-      void invalidateApitoQueriesAfterMutation(queryClient, options.resource),
+    onSuccess: () => {
+      queueMicrotask(() => {
+        void invalidateApitoQueriesAfterMutation(queryClient, options.resource);
+      });
+    },
   });
 
   const rawRecord = oneQuery?.data?.[options.oneKey!] as ApitoRecord | undefined;

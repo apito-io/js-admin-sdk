@@ -371,6 +371,8 @@ export interface UpdateProjectPaymentProvidersParams {
 export interface PaymentTransaction {
   transaction_id: string;
   redirect_url?: string;
+  /** Engine review page. Present when checkout asked for `reviewPage`. */
+  checkout_url?: string;
   status: string;
 }
 
@@ -404,6 +406,10 @@ export interface BeginTenantHostedPaymentParams {
   productKey?: string;
   flow?: string;
   clientPlatform?: string;
+  /** Shop URL the browser opens after the engine finishes with the provider. */
+  returnUrl?: string;
+  /** Record the payment and return `checkout_url` without calling the provider. */
+  reviewPage?: boolean;
 }
 
 /** Body for POST .../providers/custom/submit. The app-user session calls this. */

@@ -79,6 +79,7 @@ export function createBearerApitoFetcher(options: {
     }
 
     const json = (await response.json()) as GraphQLResponse;
+    throwIfFailedHttpGraphQL(response, json, options.onError);
     if (json.errors?.length && !hasUsableGraphQLData(json.data)) {
       // Failed mutation (`{ createX: null }` + errors) or null data — throw.
       // Partial query roots with nested errors still return so forms can hydrate.
@@ -239,6 +240,7 @@ export function createCookieApitoFetcher(options: {
       throw new Error("Staff session expired. Please login again.");
     }
     const json = (await response.json()) as GraphQLResponse;
+    throwIfFailedHttpGraphQL(response, json, options.onError);
     if (json.errors?.length && !hasUsableGraphQLData(json.data)) {
       const message = json.errors.map((e) => e.message).join(", ");
       const err = new ApitoGraphQLError(message, json.errors, json);
@@ -247,4 +249,20 @@ export function createCookieApitoFetcher(options: {
     }
     return json;
   };
+}
+
+function throwIfFailedHttpGraphQL(
+  response: Response,
+  json: GraphQLResponse,
+  onError?: (error: Error) => void,
+) {
+  if (response.ok || hasUsableGraphQLData(json.data)) return;
+  const fromErrors = json.errors?.map((e) => e.message).filter(Boolean).join(", ");
+  const fromMessage =
+    typeof (json as { message?: unknown }).message === "string"
+      ? (json as { message: string }).message
+      : "";
+  const err = new Error(fromErrors || fromMessage || `Request failed (${response.status})`);
+  onError?.(err);
+  throw err;
 }

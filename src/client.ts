@@ -97,10 +97,12 @@ export function parsePaymentTransaction(raw: unknown): PaymentTransaction {
     throw new ValidationError('checkout returned no transaction');
   }
   const redirect = json.redirect_url ?? row.redirect_url;
+  const checkout = json.checkout_url ?? row.checkout_url;
   return {
     transaction_id: id,
     status: String(row.status ?? json.status ?? ''),
     redirect_url: typeof redirect === 'string' && redirect ? redirect : undefined,
+    ...(typeof checkout === 'string' && checkout ? { checkout_url: checkout } : {}),
   };
 }
 
@@ -2412,11 +2414,18 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (!projectId || !tenantId || !provider) {
       throw new ValidationError('projectId, tenantId, and provider are required');
     }
+    const reviewDecl = params.reviewPage ? ', $review_page: Boolean' : '';
+    const reviewArg = params.reviewPage ? ', review_page: $review_page' : '';
+    const returnURL = params.returnUrl?.trim() ?? '';
+    const returnDecl = returnURL ? ', $return_url: String' : '';
+    const returnArg = returnURL ? ', return_url: $return_url' : '';
+    const checkoutField = params.reviewPage ? 'checkout_url' : '';
     const query = `
-      query BeginMyHostedPayment($provider: String!, $plan_tier: String, $product_key: String, $flow: String, $client_platform: String) {
-        beginMyHostedPayment(provider: $provider, plan_tier: $plan_tier, product_key: $product_key, flow: $flow, client_platform: $client_platform) {
+      query BeginMyHostedPayment($provider: String!, $plan_tier: String, $product_key: String, $flow: String, $client_platform: String${reviewDecl}${returnDecl}) {
+        beginMyHostedPayment(provider: $provider, plan_tier: $plan_tier, product_key: $product_key, flow: $flow, client_platform: $client_platform${reviewArg}${returnArg}) {
           transaction_id
           redirect_url
+          ${checkoutField}
           status
         }
       }
@@ -2431,6 +2440,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (productKey) variables.product_key = productKey;
     const platform = params.clientPlatform?.trim();
     if (platform) variables.client_platform = platform;
+    if (params.reviewPage) variables.review_page = true;
+    if (returnURL) variables.return_url = returnURL;
     const response = await this.executeGraphQL(query, variables, {
       projectId,
       tenantId,

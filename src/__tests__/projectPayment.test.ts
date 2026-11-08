@@ -71,6 +71,45 @@ describe('hosted payment', () => {
     expect(tx.redirect_url).toBe('https://eps.example/pay');
   });
 
+  it('asks for the review page and reads checkout_url', async () => {
+    const client = new ApitoClient({
+      baseURL: 'http://localhost:5050/secured/graphql',
+      bearerToken: 'staff-jwt',
+      projectId: 'rosna_v2_jpn6o',
+      tenantId: 'tenant-1',
+    });
+    const post = jest
+      .spyOn((client as unknown as { httpClient: { post: jest.Mock } }).httpClient, 'post')
+      .mockResolvedValue({
+        data: {
+          data: {
+            beginMyHostedPayment: {
+              transaction_id: 'tx-review',
+              checkout_url: 'https://engine.udbhabon.com/payment/eps/rosna_v2_jpn6o/tx-review',
+              status: 'created',
+            },
+          },
+        },
+      });
+    const tx = await client.beginTenantHostedPayment({
+      projectId: 'rosna_v2_jpn6o',
+      tenantId: 'tenant-1',
+      provider: 'eps',
+      planTier: 'ultra',
+      clientPlatform: 'web',
+      reviewPage: true,
+      returnUrl: 'http://demo.localhost:3055/plans/return',
+    });
+    const body = post.mock.calls[0][1] as { query: string; variables: Record<string, unknown> };
+    expect(body.variables.review_page).toBe(true);
+    expect(body.variables.return_url).toBe('http://demo.localhost:3055/plans/return');
+    expect(body.query).toContain('checkout_url');
+    expect(tx.checkout_url).toBe(
+      'https://engine.udbhabon.com/payment/eps/rosna_v2_jpn6o/tx-review'
+    );
+    expect(tx.redirect_url).toBeUndefined();
+  });
+
   it('lets an ak_ app-user session start hosted checkout', async () => {
     const client = new ApitoClient({
       baseURL: 'http://localhost:5050/secured/graphql',
