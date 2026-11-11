@@ -354,9 +354,6 @@ export interface ProjectTenantInvoice {
 
 export interface ProjectPaymentProviders {
   project_id?: string;
-  google_play?: Record<string, unknown> | null;
-  paddle?: Record<string, unknown> | null;
-  custom?: Record<string, unknown> | null;
   webhook_urls?: Record<string, string> | null;
   updated_at?: string;
 }

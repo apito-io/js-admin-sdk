@@ -2098,9 +2098,6 @@ export class ApitoClient implements InjectedDBOperationInterface {
       query GetProjectPaymentProviders {
         getProjectPaymentProviders {
           project_id
-          google_play
-          paddle
-          custom
           webhook_urls
           updated_at
         }
@@ -2118,34 +2115,11 @@ export class ApitoClient implements InjectedDBOperationInterface {
   }
 
   async updateProjectPaymentProviders(
-    params: UpdateProjectPaymentProvidersParams
+    _params: UpdateProjectPaymentProvidersParams
   ): Promise<ProjectPaymentProviders> {
-    this.assertOperatorCredential('updateProjectPaymentProviders');
-    const query = `
-      mutation UpdateProjectPaymentProviders($google_play: JSON, $paddle: JSON, $custom: JSON) {
-        updateProjectPaymentProviders(google_play: $google_play, paddle: $paddle, custom: $custom) {
-          project_id
-          google_play
-          paddle
-          custom
-          webhook_urls
-          updated_at
-        }
-      }
-    `;
-    const variables: Record<string, unknown> = {};
-    if (params.googlePlay !== undefined) variables.google_play = params.googlePlay;
-    if (params.paddle !== undefined) variables.paddle = params.paddle;
-    if (params.custom !== undefined) variables.custom = params.custom;
-    const response = await this.executeGraphQL(query, variables);
-    const raw = response.data?.updateProjectPaymentProviders as
-      ProjectPaymentProviders | undefined;
-    if (!raw) {
-      throw new ValidationError(
-        'Invalid response format for updateProjectPaymentProviders'
-      );
-    }
-    return raw;
+    throw new ValidationError(
+      'Payment provider settings live on the installed payment plugin'
+    );
   }
 
   /**
@@ -2506,7 +2480,11 @@ export class ApitoClient implements InjectedDBOperationInterface {
   async verifyProjectPayment(
     params: VerifyProjectPaymentParams
   ): Promise<ProjectTenantSubscription> {
-    const provider = (params.provider ?? 'google_play').trim() || 'google_play';
+    this.assertProjectPaymentCredential('verifyProjectPayment');
+    const provider = params.provider?.trim() ?? '';
+    if (!provider) {
+      throw new ValidationError('provider is required');
+    }
     const projectId = params.projectId.trim();
     const path = `/system/v1/project-payment/projects/${projectId}/providers/${provider}/verify`;
     const body: Record<string, unknown> = {
@@ -2524,7 +2502,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     });
   }
 
-  /** Latest subscription for a tenant (includes manage_url when Play). */
+  /** Latest subscription for a tenant (includes manage_url when the plugin provides one). */
   async getTenantSubscription(
     projectId: string,
     tenantId: string
@@ -2538,7 +2516,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     });
   }
 
-  /** Cancel via provider (Play API first for google_play), then finalize ledger. */
+  /** Cancel via the payment plugin, then finalize the ledger. */
   private async cancelTenantSubscriptionRest(
     params: CancelTenantSubscriptionParams
   ): Promise<ProjectTenantSubscription> {

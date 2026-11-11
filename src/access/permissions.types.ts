@@ -14,7 +14,7 @@ export type EffectivePermissionsSnapshot = {
   plan_clamped?: boolean | null;
   api_permissions?: Record<string, EffectiveModelPermission> | null;
   logic_executions?: Array<string | null> | null;
-  quotas?: Record<string, number> | null;
+  quotas?: Record<string, number | string> | null;
   usage?: Record<string, number> | null;
   grace_models?: Array<string | null> | null;
   is_admin?: boolean | null;
