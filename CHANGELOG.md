@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 3.15.0 — 2026-11-17
+
+- **Partner Program v4:** `client.partnerProgram` wraps the engine's partner program: config, dashboard and overview, commission ledger, payouts, change requests (price lock), below-minimum approvals (`checkDeal`), customer program state (go-live, welcome call, qualification), leads, zones, target reviews, and `invoicePaymentLink` (hosted EPS link for an issued invoice).
+- **Tenant billing:** subscription rows return `auto_renew`, `auto_renew_invoice_status`, `payment_required`, `agreed_monthly_amount`, `agreed_currency`, `price_approval_id`. Invoices return `charge_kind`, `months_covered`, `refunded_at`; lists add `tenant_name`, `plan_tier`, `plan_name`.
+- `createTenantSubscription` takes `agreedMonthlyAmount`, `setupAmount`, `priceApprovalId`. `updateTenantSubscription` takes `autoRenew`, `autoRenewInvoiceStatus`. `createTenantInvoice` takes `chargeKind`, `monthsCovered`.
+- `listTenantSubscribers` filters by `partnerId`, `tenantId`, `status`. `listTenantInvoices` filters by tenant, plan, partner, status, charge kind, and `includeAdjustments` (max 200 per page).
+- New `deleteTenantInvoice`, `deleteTenantSubscription`, `refundTenantInvoice`. `getProjectPlans` returns `prices` and `system_generated`.
+- Needs Apito engine with the partner program (system GraphQL operations listed above).
+
 - **License:** the published npm identifier changes from MIT to Apache-2.0. The terms stay permissive and add the Apache patent grant. The `LICENSE` file was already the Apache-2.0 text.
 
 ## 3.14.5 — 2026-09-08

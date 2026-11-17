@@ -303,6 +303,16 @@ export interface ProjectTenantSubscription {
   notes?: string;
   partner_id?: string;
   billing_interval_months?: number;
+  /** Hourly job opens the next manual period when on. */
+  auto_renew?: boolean;
+  /** draft | issued | paid | void — status of the invoice auto-renew writes. */
+  auto_renew_invoice_status?: string;
+  payment_required?: boolean;
+  /** Partner deal monthly price (Partner Program v4). Locks plan and price. */
+  agreed_monthly_amount?: number;
+  agreed_currency?: string;
+  /** Approved below-minimum request this price used. */
+  price_approval_id?: string;
   manage_url?: string;
   created_at?: string;
   updated_at?: string;
@@ -345,11 +355,20 @@ export interface ProjectTenantInvoice {
   status?: string;
   provider?: string;
   billing_purpose?: string;
+  /** subscription | setup */
+  charge_kind?: string;
+  /** Months a subscription invoice pays for (prepaid 3/6/12). */
+  months_covered?: number;
+  refunded_at?: string;
+  external_payment_id?: string;
   notes?: string;
   issued_at?: string;
   paid_at?: string;
   created_at?: string;
   updated_at?: string;
+  /** List queries only. */
+  tenant_name?: string;
+  plan_name?: string;
 }
 
 export interface ProjectPaymentProviders {
@@ -444,6 +463,15 @@ export interface CreateTenantSubscriptionParams {
   partnerId?: string;
   /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. Omit for monthly. */
   billingIntervalMonths?: number;
+  /**
+   * Partner deal monthly price (Partner Program v4). Required for partner deals in program products.
+   * The invoice is agreedMonthlyAmount × billingIntervalMonths; plan and price then lock.
+   */
+  agreedMonthlyAmount?: number;
+  /** Issues a separate setup invoice. */
+  setupAmount?: number;
+  /** Approved below_minimum change request for this tenant. */
+  priceApprovalId?: string;
 }
 
 export interface UpdateTenantSubscriptionParams {
@@ -458,6 +486,9 @@ export interface UpdateTenantSubscriptionParams {
   currentPeriodEnd?: string;
   /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. */
   billingIntervalMonths?: number;
+  autoRenew?: boolean;
+  /** draft | issued | paid | void */
+  autoRenewInvoiceStatus?: string;
 }
 
 export interface CreateTenantInvoiceParams {
@@ -468,6 +499,36 @@ export interface CreateTenantInvoiceParams {
   provider?: string;
   notes?: string;
   billingPurpose?: string;
+  /** subscription (default) | setup */
+  chargeKind?: string;
+  /** Months a subscription invoice pays for. */
+  monthsCovered?: number;
+}
+
+export interface ListTenantSubscribersParams {
+  payingOnly?: boolean;
+  partnerId?: string;
+  tenantId?: string;
+  status?: string;
+  /** Max 200. */
+  limit?: number;
+  offset?: number;
+}
+
+export interface ListTenantInvoicesParams {
+  subscriptionId?: string;
+  tenantId?: string;
+  tenantName?: string;
+  planTier?: string;
+  includeAdjustments?: boolean;
+  partnerId?: string;
+  /** draft | issued | paid | void */
+  status?: string;
+  /** subscription | setup */
+  chargeKind?: string;
+  /** Max 200. */
+  limit?: number;
+  offset?: number;
 }
 
 /** Workspace-global sales partner (not per-project). */
@@ -501,14 +562,23 @@ export interface InvoiceProfile {
   updated_at?: string;
 }
 
+export interface ProjectPlanPrice {
+  currency: string;
+  amount: number;
+  default?: boolean;
+}
+
 export interface ProjectPlan {
   id?: string;
   name?: string;
   description?: string;
   currency?: string;
   price_monthly?: number;
+  /** Per-currency prices. The default row is the catalog price. */
+  prices?: ProjectPlanPrice[] | null;
   quotas?: unknown;
   provider_products?: unknown;
+  system_generated?: boolean;
 }
 
 export interface PartnerProjectRate {

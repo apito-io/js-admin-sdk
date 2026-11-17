@@ -1,5 +1,6 @@
 # js-admin-sdk — Current
 
+- **3.15.0 (2026-11-17, unpublished):** `client.partnerProgram` (`src/partnerProgram.ts`), billing filters, agreed price, auto-renew, charge kind, refund/delete, plan `prices`, tenant `subscription_discount` in search. 8 new tests pass; `fetcher.test.ts` failure is pre-existing on HEAD. Not tagged or published.
 - **Tenant discount write (2026-11-05, tag v3.14.7):** `updateTenant` accepts `subscriptionDiscount` and omits it when unset. Invoice rows may include `plan_tier`. Hosted checkout still sends no amount and still allows an `ak_` app-user session. Package version stays 3.14.5 until npm publish.
 
 - **Hosted checkout and subscriptions (2026-11-05, tag v3.14.7):** `beginHostedPayment`, `beginTenantHostedPayment`, `getPaymentTransaction`, `getMyPaymentTransaction`. `ApitoSubscriptionClient` uses `graphql-transport-ws` and the ticket subprotocol. `startWatchList` and `startRefetchOnChange` do not poll. No `waitForPayment`. Package version stays 3.14.5. `.memory` stays out of the public commit until asked.
