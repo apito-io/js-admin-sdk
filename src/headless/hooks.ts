@@ -136,9 +136,27 @@ export function useListPage<TRecord extends ApitoRecord = ApitoRecord>(
   const [sorters, setSorters] = useState<CrudSort[]>(
     options.initialSorters ?? [],
   );
-  const [pagination, setPagination] = useState<ListPagePagination>(
+  const paginationKey = JSON.stringify(
     options.initialPagination ?? { current: 1, pageSize: 10 },
   );
+  const [pagination, setPagination] = useState<ListPagePagination>(() =>
+    JSON.parse(paginationKey) as ListPagePagination,
+  );
+  const previousPaginationKeyRef = useRef(paginationKey);
+  // Callers pass a fresh object every render. Follow current/pageSize when
+  // those values change (ledger parent checks grow the page after data
+  // arrives). Leave setPagination alone while the requested values stay put.
+  useEffect(() => {
+    if (previousPaginationKeyRef.current === paginationKey) return;
+    previousPaginationKeyRef.current = paginationKey;
+    const next = JSON.parse(paginationKey) as ListPagePagination;
+    setPagination((prev) => {
+      if (prev.current === next.current && prev.pageSize === next.pageSize) {
+        return prev;
+      }
+      return next;
+    });
+  }, [paginationKey]);
 
   const variables = useMemo(
     () =>
