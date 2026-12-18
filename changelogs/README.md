@@ -24,9 +24,9 @@ Daily changelog for `@apito-io/js-admin-sdk` — headless + React layers for Api
 ## Template
 
 ```markdown
-- **14:30** — **API / Exports**: `deriveExportConnectionFieldsFromColumns` for import/export. **Cause**: student export missing relation columns. **Semver**: patch. **Apps**: Protiva student export.
+- **14:30** — **API / Exports**: `deriveExportConnectionFieldsFromColumns` for import/export. **Cause**: student export missing relation columns. **Semver**: patch. **Apps**: sample student export.
 ```
 
 ## Downstream
 
-Log matching app changes in **rosna-astro** / **protiva-astro** changelogs when bumping this package.
+Log matching app changes in the app changelogs when bumping this package.
