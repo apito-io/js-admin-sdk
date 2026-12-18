@@ -87,7 +87,7 @@ export class DocumentBuilder {
 }`;
   }
 
-  /** List/count without `connection` (legacy Protiva v3 list fields). */
+  /** List/count without `connection` (legacy v3 list fields). */
   buildListQueryWithoutConnection(fields: string[]): string {
     const listField = listQueryRootKey(this.model);
     const countField = listCountQueryRootKey(this.model);

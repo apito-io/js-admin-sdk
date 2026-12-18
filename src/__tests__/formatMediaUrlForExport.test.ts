@@ -9,7 +9,7 @@ import type { ApitoImportColumn } from "../headless/importExport/types";
 describe("formatMediaUrlForExport", () => {
   it("exports extensionless CDN urls", () => {
     const url =
-      "https://cdn.rosna.live/rosna_v2_jpn6o/media/01KS4SFEX7BVH7FP09FYASAPF9";
+      "https://cdn.example.com/demo_v2_ab12c/media/01KS4SFEX7BVH7FP09FYASAPF9";
     expect(formatMediaUrlForExport({ url })).toBe(url);
     expect(isHttpMediaUrl(url)).toBe(true);
   });
@@ -60,7 +60,7 @@ describe("mapRecordToExportRowDefault media columns", () => {
         data: {
           name: "Fast",
           image: {
-            url: "https://cdn.rosna.live/rosna_v2_jpn6o/media/01KS4SFEX7BVH7FP09FYASAPF9",
+            url: "https://cdn.example.com/demo_v2_ab12c/media/01KS4SFEX7BVH7FP09FYASAPF9",
           },
         },
       },
@@ -68,7 +68,7 @@ describe("mapRecordToExportRowDefault media columns", () => {
     );
 
     expect(row.image_url).toBe(
-      "https://cdn.rosna.live/rosna_v2_jpn6o/media/01KS4SFEX7BVH7FP09FYASAPF9",
+      "https://cdn.example.com/demo_v2_ab12c/media/01KS4SFEX7BVH7FP09FYASAPF9",
     );
   });
 

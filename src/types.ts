@@ -210,7 +210,7 @@ export interface TenantCatalogSearchRow {
   /** Operator amount off the catalog price of plan_tier. Default 0. */
   subscription_discount?: number;
   /**
-   * Workspace partner id (Direct when empty). Console / Udbhabon Admin select this.
+   * Workspace partner id (Direct when empty). Console admin select this.
    * Client apps (Astro, Flutter) never request it — omit `includePartner`.
    */
   partner_id?: string;
@@ -236,13 +236,13 @@ export interface TenantCatalogListItem {
   name: string;
   domain?: string;
   plan_tier?: string;
-  /** Console / Udbhabon Admin only. Client apps omit `includePartner`. */
+  /** Console admin only. Client apps omit `includePartner`. */
   partner_id?: string;
   icon?: string;
   data?: string;
 }
 
-/** Opt-in for catalog `partner_id`. Required for Console / Udbhabon Admin; unused by client apps. */
+/** Opt-in for catalog `partner_id`. Required for Console admin; unused by client apps. */
 export interface TenantCatalogPartnerOptions {
   includePartner?: boolean;
 }
@@ -257,7 +257,7 @@ export interface CreateTenantParams {
   domain?: string;
   /** free | paid | paid_plus | ultra (default free on engine). */
   planTier?: string;
-  /** Workspace partner id. Empty defaults to Direct. Console / Udbhabon Admin only. */
+  /** Workspace partner id. Empty defaults to Direct. Console admin only. */
   partnerId?: string;
 }
 
@@ -265,7 +265,7 @@ export interface UpdateTenantParams {
   name?: string;
   data?: string;
   domain?: string;
-  /** Workspace partner id. Empty defaults to Direct. Console / Udbhabon Admin only. */
+  /** Workspace partner id. Empty defaults to Direct. Console admin only. */
   partnerId?: string;
   /** Operator amount off the catalog price of plan_tier. Must be >= 0. */
   subscriptionDiscount?: number;
@@ -426,6 +426,11 @@ export interface BeginTenantHostedPaymentParams {
   returnUrl?: string;
   /** Record the payment and return `checkout_url` without calling the provider. */
   reviewPage?: boolean;
+  /** Restaurant or shop profile. The engine fills any field left blank. */
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerAddress?: string;
 }
 
 /** Body for POST .../providers/custom/submit. The app-user session calls this. */

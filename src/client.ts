@@ -639,7 +639,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
 
   /**
    * Resolve the single SaaS catalog tenant for an exact domain match in the project (`tenant` null if none).
-   * Client apps omit `includePartner`. Console / Udbhabon Admin pass `{ includePartner: true }`.
+   * Client apps omit `includePartner`. Console admin pass `{ includePartner: true }`.
    */
   async searchTenantsByDomain(
     projectId: string,
@@ -680,7 +680,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
   /**
    * Search SaaS catalog tenants with optional text filter, status filter, and pagination (system GraphQL only).
    * status: active (default), deleted, or all.
-   * Client apps omit `includePartner`. Console / Udbhabon Admin pass `{ includePartner: true }`.
+   * Client apps omit `includePartner`. Console admin pass `{ includePartner: true }`.
    */
   async searchTenants(
     projectId: string,
@@ -2514,10 +2514,24 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const returnURL = params.returnUrl?.trim() ?? '';
     const returnDecl = returnURL ? ', $return_url: String' : '';
     const returnArg = returnURL ? ', return_url: $return_url' : '';
+    const customer = {
+      customer_name: params.customerName?.trim() ?? '',
+      customer_email: params.customerEmail?.trim() ?? '',
+      customer_phone: params.customerPhone?.trim() ?? '',
+      customer_address: params.customerAddress?.trim() ?? '',
+    };
+    const customerDecl = Object.entries(customer)
+      .filter(([, value]) => value)
+      .map(([key]) => `, $${key}: String`)
+      .join('');
+    const customerArg = Object.entries(customer)
+      .filter(([, value]) => value)
+      .map(([key]) => `, ${key}: $${key}`)
+      .join('');
     const checkoutField = params.reviewPage ? 'checkout_url' : '';
     const query = `
-      query BeginMyHostedPayment($provider: String!, $plan_tier: String, $product_key: String, $flow: String, $client_platform: String${reviewDecl}${returnDecl}) {
-        beginMyHostedPayment(provider: $provider, plan_tier: $plan_tier, product_key: $product_key, flow: $flow, client_platform: $client_platform${reviewArg}${returnArg}) {
+      query BeginMyHostedPayment($provider: String!, $plan_tier: String, $product_key: String, $flow: String, $client_platform: String${reviewDecl}${returnDecl}${customerDecl}) {
+        beginMyHostedPayment(provider: $provider, plan_tier: $plan_tier, product_key: $product_key, flow: $flow, client_platform: $client_platform${reviewArg}${returnArg}${customerArg}) {
           transaction_id
           redirect_url
           ${checkoutField}
@@ -2537,6 +2551,9 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (platform) variables.client_platform = platform;
     if (params.reviewPage) variables.review_page = true;
     if (returnURL) variables.return_url = returnURL;
+    for (const [key, value] of Object.entries(customer)) {
+      if (value) variables[key] = value;
+    }
     const response = await this.executeGraphQL(query, variables, {
       projectId,
       tenantId,

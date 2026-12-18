@@ -1,7 +1,7 @@
 /**
  * Partner Program v4 — system GraphQL (Apito Pro). Requires an apt_ operator token or console session
  * on an Enterprise workspace. The engine owns commission, slots, payouts, and price governance;
- * apps (e.g. Udbhabon Admin) are thin UIs over these calls.
+ * apps (e.g. Console admin) are thin UIs over these calls.
  */
 import { ValidationError } from './types';
 import type { GraphQLResponse } from './types';
@@ -372,7 +372,7 @@ export class PartnerProgramClient {
     return this.call('query', 'partnerProgramConfig');
   }
 
-  /** Founder/console only in practice (Udbhabon edits it in the Apito console). */
+  /** Founder/console only in practice (edited in the Apito console). */
   updateConfig(config: PartnerProgramConfig): Promise<PartnerProgramConfig> {
     return this.call('mutation', 'updatePartnerProgramConfig', { config }, { required: ['config'] });
   }

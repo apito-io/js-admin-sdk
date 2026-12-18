@@ -36,7 +36,7 @@ describe('hosted payment', () => {
     const client = new ApitoClient({
       baseURL: 'http://localhost:5050/secured/graphql',
       bearerToken: 'staff-jwt',
-      projectId: 'suchok_wb8ed',
+      projectId: 'demo_wb8ed',
       tenantId: 'tenant-1',
     });
     const post = jest
@@ -53,7 +53,7 @@ describe('hosted payment', () => {
         },
       });
     const tx = await client.beginTenantHostedPayment({
-      projectId: 'suchok_wb8ed',
+      projectId: 'demo_wb8ed',
       tenantId: 'tenant-1',
       provider: 'eps',
       planTier: 'paid',
@@ -75,7 +75,7 @@ describe('hosted payment', () => {
     const client = new ApitoClient({
       baseURL: 'http://localhost:5050/secured/graphql',
       bearerToken: 'staff-jwt',
-      projectId: 'rosna_v2_jpn6o',
+      projectId: 'demo_v2_ab12c',
       tenantId: 'tenant-1',
     });
     const post = jest
@@ -85,14 +85,14 @@ describe('hosted payment', () => {
           data: {
             beginMyHostedPayment: {
               transaction_id: 'tx-review',
-              checkout_url: 'https://engine.udbhabon.com/payment/eps/rosna_v2_jpn6o/tx-review',
+              checkout_url: 'https://engine.example.com/payment/eps/demo_v2_ab12c/tx-review',
               status: 'created',
             },
           },
         },
       });
     const tx = await client.beginTenantHostedPayment({
-      projectId: 'rosna_v2_jpn6o',
+      projectId: 'demo_v2_ab12c',
       tenantId: 'tenant-1',
       provider: 'eps',
       planTier: 'ultra',
@@ -105,7 +105,7 @@ describe('hosted payment', () => {
     expect(body.variables.return_url).toBe('http://demo.localhost:3055/plans/return');
     expect(body.query).toContain('checkout_url');
     expect(tx.checkout_url).toBe(
-      'https://engine.udbhabon.com/payment/eps/rosna_v2_jpn6o/tx-review'
+      'https://engine.example.com/payment/eps/demo_v2_ab12c/tx-review'
     );
     expect(tx.redirect_url).toBeUndefined();
   });
@@ -114,7 +114,7 @@ describe('hosted payment', () => {
     const client = new ApitoClient({
       baseURL: 'http://localhost:5050/secured/graphql',
       bearerToken: 'ak_project_user_session',
-      projectId: 'suchok_wb8ed',
+      projectId: 'demo_wb8ed',
       tenantId: 'tenant-1',
     });
     jest
@@ -132,7 +132,7 @@ describe('hosted payment', () => {
       });
     await expect(
       client.beginTenantHostedPayment({
-        projectId: 'suchok_wb8ed',
+        projectId: 'demo_wb8ed',
         tenantId: 'tenant-1',
         provider: 'eps',
         planTier: 'paid',
@@ -158,7 +158,7 @@ describe('hosted payment', () => {
         },
       });
     const tx = await client.getMyPaymentTransaction({
-      projectId: 'suchok_wb8ed',
+      projectId: 'demo_wb8ed',
       tenantId: 'tenant-1',
       transactionId: 'tx-1',
     });

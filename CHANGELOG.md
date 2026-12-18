@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.15.1 — 2026-12-18
+
+- Public examples use generic project ids and hosts. Private notes are no longer part of the published tree.
+
 ## 3.15.0 — 2026-11-17
 
 - **Partner Program v4:** `client.partnerProgram` wraps the engine's partner program: config, dashboard and overview, commission ledger, payouts, change requests (price lock), below-minimum approvals (`checkDeal`), customer program state (go-live, welcome call, qualification), leads, zones, target reviews, and `invoicePaymentLink` (hosted EPS link for an issued invoice).
@@ -23,7 +27,7 @@
 
 ## 3.14.4 — 2026-09-07
 
-- **Dates:** `serializeApitoDateValue` keeps offset ISO (`+06:00`) instead of rewriting to UTC `Z`, so SQLite lexicographic `date between` matches Dhaka calendar-day filters (Rosna food orders / Prottoy lab orders).
+- **Dates:** `serializeApitoDateValue` keeps offset ISO (`+06:00`) instead of rewriting to UTC `Z`, so SQLite lexicographic `date between` matches Dhaka calendar-day filters (sample food orders and lab orders).
 
 ## 3.14.3 — 2026-09-07
 
@@ -31,13 +35,13 @@
 
 ## 3.14.2 — 2026-09-06
 
-- **`allFieldRoles`** on `buildCasbinPolicyFromSnapshot` / `createApitoCasbinEnforcer`. Emits `p, role, */*, field` so Refine field gates work when the engine snapshot has no field policies. Udbhabon shops pass `["manager"]`.
-- **Import/export extra columns** — `getExportHeaders` appends keys present on rows but missing from `config.columns`; `mapParsedRows` / `validateImportRows` keep unmapped raw headers (Suchok variant extra fields).
+- **`allFieldRoles`** on `buildCasbinPolicyFromSnapshot` / `createApitoCasbinEnforcer`. Emits `p, role, */*, field` so Refine field gates work when the engine snapshot has no field policies. Shop staff pass `["manager"]`.
+- **Import/export extra columns** — `getExportHeaders` appends keys present on rows but missing from `config.columns`; `mapParsedRows` / `validateImportRows` keep unmapped raw headers (extra variant fields).
 
 ## 3.14.1 — 2026-09-02
 
 - **`updateTenantSubscription`** accepts optional `partnerId` and `currentPeriodEnd` (empty string clears period end).
-- **`partner_id` is Console / Udbhabon Admin only.** Client apps (Astro, Flutter) omit it.
+- **`partner_id` is Console admin only.** Client apps (Astro, Flutter) omit it.
 - Catalog reads (`searchTenantsByDomain` / `searchTenants` / `getTenants`) skip `partner_id` unless `{ includePartner: true }`.
 - `createTenant` / `updateTenant` put `partner_id` in the GraphQL document only when `partnerId` is passed.
 
@@ -99,7 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`useListPage` permanent filter sync** — effect depends on filter *content*
   (`JSON.stringify` key) only, not the array reference. Stops Maximum update
   depth loops when Select search / option refresh passes a new filters array
-  with the same contents (e.g. Suchok TagSelect).
+  with the same contents (e.g. a tag select).
 
 - **`createBearerApitoFetcher` / `apitoGraphQLRequest`** — HTTP 200 responses with
   `errors` and only-null top-level `data` (e.g. `{ createImport: null }`) now throw

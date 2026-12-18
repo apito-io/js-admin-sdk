@@ -70,7 +70,7 @@ export type BuildCasbinPolicyOptions = {
   getStoredRole?: () => string;
   /**
    * Roles that get a Casbin field wildcard (`p, role, * / *, field` without spaces).
-   * Udbhabon shop staff: pass `["manager"]` — highest role, no tenant admin.
+   * Shop staff: pass `["manager"]` — highest role, no tenant admin.
    */
   allFieldRoles?: string[];
 };
