@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.15.2 — 2026-12-18
+
+- Sync the lockfile so the public package can publish.
+
 ## 3.15.1 — 2026-12-18
 
 - Public examples use generic project ids and hosts. Private notes are no longer part of the published tree.
