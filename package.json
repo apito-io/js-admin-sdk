@@ -1,24 +1,42 @@
 {
   "name": "@apito-io/js-admin-sdk",
-  "version": "3.7.1",
-  "description": "Admin JavaScript SDK for Apito GraphQL API (mirrors go-internal-sdk)",
+  "version": "3.15.2",
+  "description": "Admin JavaScript SDK for Apito GraphQL API \u2014 core, react headless, ui contracts",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "apito-codegen": "./bin/apito-codegen.mjs"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "workerd": "./dist/index.mjs",
-      "worker": "./dist/index.mjs",
-      "browser": "./dist/index.mjs",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js",
       "default": "./dist/index.mjs"
+    },
+    "./access": {
+      "types": "./dist/access.d.ts",
+      "import": "./dist/access.mjs",
+      "require": "./dist/access.js",
+      "default": "./dist/access.mjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.mjs",
+      "require": "./dist/react.js",
+      "default": "./dist/react.mjs"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.mjs",
+      "require": "./dist/ui.js",
+      "default": "./dist/ui.mjs"
     }
   },
   "files": [
     "dist",
-    "src",
+    "bin",
     "scripts"
   ],
   "engines": {
@@ -26,12 +44,9 @@
   },
   "scripts": {
     "start": "tsup --watch",
-    "build": "tsup && cp dist/index.d.mts dist/index.d.ts",
+    "build": "tsup && node scripts/postbuild-dts.mjs",
     "test": "jest --passWithNoTests",
-    "lint": "eslint src --ext .ts",
-    "prepare": "tsup",
-    "size": "size-limit",
-    "analyze": "size-limit --why",
+    "lint": "eslint src --ext .ts,.tsx",
     "gen:operations": "tsx scripts/gen-operations.ts",
     "gen:types": "graphql-codegen --config codegen.ts",
     "gen": "npm run gen:operations && npm run gen:types",
@@ -39,12 +54,16 @@
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",
+    "casbin": "^5.0.0",
     "graphql": ">=16.0.0",
     "react": ">=18.0.0",
     "react-dom": ">=18.0.0"
   },
   "peerDependenciesMeta": {
     "@tanstack/react-query": {
+      "optional": true
+    },
+    "casbin": {
       "optional": true
     },
     "react": {
@@ -73,8 +92,7 @@
     "react",
     "nextjs"
   ],
-  "author": "Apito LLC",
-  "license": "Apache-2.0",
+  "homepage": "https://apito.io",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/apito-io/js-admin-sdk.git"
@@ -82,11 +100,13 @@
   "bugs": {
     "url": "https://github.com/apito-io/js-admin-sdk/issues"
   },
-  "homepage": "https://apito.io",
+  "author": "Apito LLC",
+  "license": "Apache-2.0",
   "dependencies": {
     "axios": "^1.14.0"
   },
   "devDependencies": {
+    "graphql": "16.11.0",
     "@graphql-codegen/cli": "^5.0.7",
     "@graphql-codegen/typescript": "^4.1.6",
     "@graphql-codegen/typescript-generic-sdk": "^4.0.3",
@@ -95,6 +115,8 @@
     "@tanstack/react-query": "^5.90.2",
     "@types/jest": "^30.0.0",
     "@types/node": "^25.5.0",
+    "@types/react": "^19.1.8",
+    "casbin": "^5.49.0",
     "@typescript-eslint/eslint-plugin": "^8.58.0",
     "@typescript-eslint/parser": "^8.58.0",
     "eslint": "^10.1.0",
@@ -102,23 +124,14 @@
     "eslint-plugin-prettier": "^5.5.5",
     "jest": "^30.3.0",
     "prettier": "^3.8.1",
+    "react": "^19.1.0",
     "size-limit": "^12.0.1",
     "ts-jest": "^29.4.9",
     "tsup": "^8.5.1",
     "tsx": "^4.20.5",
-    "typescript": "~6.0.2",
+    "typescript": "~5.8.3",
     "inflection": "^3.0.0"
   },
-  "size-limit": [
-    {
-      "path": "dist/index.js",
-      "limit": "50 KB"
-    },
-    {
-      "path": "dist/index.mjs",
-      "limit": "120 KB"
-    }
-  ],
   "publishConfig": {
     "access": "public"
   }

@@ -1,13 +1,205 @@
 # Changelog
 
+## Unreleased
+
+## 3.15.2 — 2026-12-18
+
+- Sync the lockfile so the public package can publish.
+
+## 3.15.1 — 2026-12-18
+
+- Public examples use generic project ids and hosts. Private notes are no longer part of the published tree.
+
+## 3.15.0 — 2026-11-17
+
+- **Partner Program v4:** `client.partnerProgram` wraps the engine's partner program: config, dashboard and overview, commission ledger, payouts, change requests (price lock), below-minimum approvals (`checkDeal`), customer program state (go-live, welcome call, qualification), leads, zones, target reviews, and `invoicePaymentLink` (hosted EPS link for an issued invoice).
+- **Tenant billing:** subscription rows return `auto_renew`, `auto_renew_invoice_status`, `payment_required`, `agreed_monthly_amount`, `agreed_currency`, `price_approval_id`. Invoices return `charge_kind`, `months_covered`, `refunded_at`; lists add `tenant_name`, `plan_tier`, `plan_name`.
+- `createTenantSubscription` takes `agreedMonthlyAmount`, `setupAmount`, `priceApprovalId`. `updateTenantSubscription` takes `autoRenew`, `autoRenewInvoiceStatus`. `createTenantInvoice` takes `chargeKind`, `monthsCovered`.
+- `listTenantSubscribers` filters by `partnerId`, `tenantId`, `status`. `listTenantInvoices` filters by tenant, plan, partner, status, charge kind, and `includeAdjustments` (max 200 per page).
+- New `deleteTenantInvoice`, `deleteTenantSubscription`, `refundTenantInvoice`. `getProjectPlans` returns `prices` and `system_generated`.
+- Needs Apito engine with the partner program (system GraphQL operations listed above).
+
+- **License:** the published npm identifier changes from MIT to Apache-2.0. The terms stay permissive and add the Apache patent grant. The `LICENSE` file was already the Apache-2.0 text.
+
+## 3.14.5 — 2026-09-08
+
+- **`mergePermanentListFilters`** drops previous permanent logical `or`/`and`
+  groups (Select search stuffed into `permanentFilters`). Clearing or retyping
+  no longer AND-stacks the first query.
+
+---
+
+## 3.14.4 — 2026-09-07
+
+- **Dates:** `serializeApitoDateValue` keeps offset ISO (`+06:00`) instead of rewriting to UTC `Z`, so SQLite lexicographic `date between` matches Dhaka calendar-day filters (sample food orders and lab orders).
+
+## 3.14.3 — 2026-09-07
+
+- **Vertical import:** `validateImportRows` no longer treats blank identity cells as required on flattened continuation rows (`verticalGroups`). Those cells stay empty and disabled; required still applies on the group header row.
+
+## 3.14.2 — 2026-09-06
+
+- **`allFieldRoles`** on `buildCasbinPolicyFromSnapshot` / `createApitoCasbinEnforcer`. Emits `p, role, */*, field` so Refine field gates work when the engine snapshot has no field policies. Shop staff pass `["manager"]`.
+- **Import/export extra columns** — `getExportHeaders` appends keys present on rows but missing from `config.columns`; `mapParsedRows` / `validateImportRows` keep unmapped raw headers (extra variant fields).
+
+## 3.14.1 — 2026-09-02
+
+- **`updateTenantSubscription`** accepts optional `partnerId` and `currentPeriodEnd` (empty string clears period end).
+- **`partner_id` is Console admin only.** Client apps (Astro, Flutter) omit it.
+- Catalog reads (`searchTenantsByDomain` / `searchTenants` / `getTenants`) skip `partner_id` unless `{ includePartner: true }`.
+- `createTenant` / `updateTenant` put `partner_id` in the GraphQL document only when `partnerId` is passed.
+
+## 3.14.0 — 2026-09-01
+
+- **Workspace partners** — `searchPartners` / `createPartner` / `updatePartner` (system GraphQL, no `project_id`). Channel partners require **email**; **name** defaults to email when omitted (Google OIDC).
+- **`commission_percent`** — optional partner share 0–100 (`createPartner` / `updatePartner`). Direct is always 0. Catalog APIs require **Enterprise** or **super admin**; `createTenantSubscription` still defaults to Direct for every plan.
+- **`partner_id`** on tenant catalog rows and `createTenant` / `updateTenant` / `createTenantSubscription`. Empty partner defaults to engine **Direct**.
+- `updateTenant` may send `partnerId` alone.
+
+## 3.13.0 — 2026-09-01
+
+- **ApitoProjectPayment GraphQL** — `createTenantSubscription`, `updateTenantSubscription`,
+  `createTenantInvoice`, `listTenantSubscribers`, `listTenantInvoices`,
+  `getProjectPaymentProviders` (parity with Console monetization).
+- **`cancelTenantSubscription`** — GraphQL when only `subscriptionId` is passed (manual/cash
+  ledger); REST Play/Paddle path unchanged when `projectId` + `tenantId` are set.
+- **`searchUsers`** — selection includes `username`.
+
+## 3.12.1 — 2026-08-11 (Unreleased)
+
+- **ApitoProjectPayment REST** — `verifyProjectPayment`, `getTenantSubscription`,
+  `cancelTenantSubscription` + `ProjectTenantSubscription` / `deriveSystemAPIBaseURL`.
+  Engine origin paths under `/system/v1/project-payment/...` (not `/secured` files).
+- **`updateTenant`** — rejects `planTier` client-side (engine ledger-driven plan changes). Mutation no longer sends `plan_tier`. Name/data/domain unchanged.
+- **Docs** — `searchTenants(status: 'idle')` and `last_login_at` are engine additive; optional adopt when apps need Idle UI (Console already uses system GraphQL).
+
+## 3.12.0 — 2026-08-10
+
+- **`@apito-io/js-admin-sdk/access`** — plan tiers, `EffectivePermissionsSnapshot`,
+  `canFromSnapshot`, Casbin policy builder (`extraListResources`),
+  `createApitoCasbinEnforcer`, `annotateMenuItemsByPlan`, quota/grace helpers.
+- **`client.myEffectivePermissions()`** + React `CasbinProvider` / `useCan` / `PlanGate`.
+
+## 3.11.10 — 2026-08-05
+
+- `oauthState(projectId, provider)` + `loginUser` auth methods `facebook`/`github`/`x`/`linkedin`.
+
+## 3.11.9 — 2026-08-05
+
+- Nested relation GraphQL keys: snake_case (`food_category` / `food_category_list`); `apitoRelationFilterGraphQLKey`.
+- Fetcher: throw on unusable mutation data (`createX: null` + errors) via `GraphQLError` / `hasUsableGraphQLData`.
+- Includes 3.11.8: list sort emits `ASC`/`DESC` for `SORT_ENUM`.
+
+
+# Changelog
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [Unreleased]
 
-- **License:** the published npm identifier changes from MIT to Apache-2.0. The terms stay permissive and add the Apache patent grant.
+## [3.11.7] - 2026-07-29
+
+### Fixed
+
+- **`useListPage` permanent filter sync** — effect depends on filter *content*
+  (`JSON.stringify` key) only, not the array reference. Stops Maximum update
+  depth loops when Select search / option refresh passes a new filters array
+  with the same contents (e.g. a tag select).
+
+- **`createBearerApitoFetcher` / `apitoGraphQLRequest`** — HTTP 200 responses with
+  `errors` and only-null top-level `data` (e.g. `{ createImport: null }`) now throw
+  `GraphQLError` instead of looking like success. Partial query roots with nested
+  field errors still return so edit forms can hydrate.
+
+### Changed
+
+- **Nested GraphQL relation keys are snake_case** — `apitoRelationFilterGraphQLKey`,
+  `apitoGraphqlConnectionFieldFromMetaKey`, and `formatApitoConnectionSubselections`
+  emit `food_category` / `food_category_list` (not camel nested fields). Root ops stay
+  lowerCamel (`foodCategoryList`). Apps should pass snake `connectionFields` keys and
+  must not use `aliasFields` to remmap camel response keys.
+
+## [3.11.6] - 2026-07-27
+
+### Fixed
+
+- **`canonicalizeModelName`** — already-canonical snake_case ids skip run-on rejection (parity with open-core 1.8.5; long singles like `indication`).
+- **`createBearerApitoFetcher`** — when GraphQL returns `errors` with non-null `data`, prefer the payload so edit forms can hydrate partial results.
+
+## [3.11.5] - 2026-07-26
+
+### Fixed
+
+- **`useFormPage` save reentrancy** — sync in-flight lock ignores overlapping `save()` calls so rapid double-clicks cannot create duplicate records before `isSaving` re-renders.
+
+## [3.11.4] - 2026-07-23
+
+### Changed
+
+- Patch release aligning package version with vertical-import mid-level column work (see 3.11.2).
+
+## [3.11.2] - 2026-07-23
+
+### Added
+
+- **Vertical mid-level columns** — `validateVerticalContinuationRows` accepts `midLevelColumns` / `requiredOnMid` (e.g. division fields within a class group).
+
+## [3.11.1] - 2026-07-23
+
+### Added
+
+- **Vertical import groups** — `validateVerticalContinuationRows`, `groupVerticalImportRows`, `blankVerticalAnchorFields`, `isVerticalAnchorRow` for anchor + continuation CSV layouts (parent fields on first row only; continuation rows must leave identity columns blank).
+
+## [3.11.0] - 2026-07-21
+
+### Added
+
+- **Project-scoped access-token requests** — `ClientConfig.projectId`, `executeGraphQL(..., { projectId })`, and request options send `X-Apito-Project-Id`. Methods with an explicit `projectId` use that same value for the request header.
+- **Headless fetcher scopes** — `createBearerApitoFetcher` sends `X-Use-Cookies: false` and accepts optional `projectId` / `tenantId` headers.
+
+### Changed
+
+- **Unified `apt_` access tokens (hard cut)** — `authHeaders()` sends `apt_` tokens as `Authorization: Bearer` + `X-Use-Cookies: false` only; dropped the compatibility `X-Apito-Key` dual header for `apt_` tokens. `ClientConfig.accessToken` is the preferred field (alias: `apiKey` set to an `apt_...` value). Legacy `cli-`/`sdk-`/`mcp-` prefixed keys now throw `TOKEN_FORMAT_RETIRED` from the constructor instead of being sent to the engine. Plain project API keys (no recognized prefix) are unaffected and still use `X-Apito-Key`.
+
+## [3.10.0] - 2026-07-13
+
+### Added
+
+- **`getTenant(projectId, tenantId, status?)`** — load one SaaS catalog tenant by exact id via system `searchTenants` (default `status`: `active`). Returns `null` when no exact id match.
+- **List `_key` filters** — `buildApitoFilterVariables` / `buildListQueryVariables` map Refine `{ field: "_key" }` to GraphQL `$_key` / `$_keyCount` (not `where`). `DocumentBuilder` list queries declare those args for Select defaultValue hydration.
+
+### Fixed
+
+- **`mergePermanentListFilters`** — permanent field/relation filter merge when list permanent filters change shape.
+
+## [3.9.0] - 2026-07-13
+
+### Changed
+
+- **`deleteTenant`** — documented and implemented as **soft delete** (`status=deleted`). Content and mirror rows remain until Console hard delete.
+- **`searchTenants`** — optional `status` argument (`active`, `deleted`, `all`).
+
+## [3.8.0] - 2026-07-11
+
+### Added
+
+- **`searchTenants(projectId, limit?, offset?, q?, status?)`** — paginated SaaS catalog search with `count` and optional free-text filter (`name`, `id`, `domain`, `data`). Optional `status`: `active` (default), `deleted`, or `all`. Complements `getTenants` (full list) and `searchTenantsByDomain` (exact domain).
+- **`searchUsers` optional `q`** — 5th argument filters email, username, phone, or id (case-insensitive contains). Parity with engine `searchUsers` GraphQL.
+
+## [1.0.4] - 2026-07-07
+
+### Added
+
+- **`orCrudFilter` / `andCrudFilter`** — build Refine-style logical filter groups for Apito GraphQL `where.OR` / `where.AND`.
+- **`CrudLogicalCrudFilter`** type and **`isLogicalCrudFilter`** guard.
+
+### Fixed
+
+- **`buildWhereFromFilters`** — logical `or` / `and` filters are no longer dropped (previously only field filters were emitted).
+- **`serializeApitoDateValue`** — preserve explicit timezone offsets in datetime strings (e.g. `+06:00`) instead of normalizing everything to UTC `Z`, so list `between` filters align with stored values.
 
 ## [3.7.1] - 2026-06-22
 

@@ -102,7 +102,9 @@ async function createTodo() {
 ```javascript
 const client = new ApitoClient({
   baseURL: 'https://api.apito.io/graphql',  // Your Apito GraphQL endpoint
-  apiKey: 'your-api-key-here',             // X-APITO-KEY header value
+  accessToken: 'apt_your-access-token',    // Unified access token → Authorization: Bearer
+  // apiKey: 'your-project-api-key',       // Legacy project key → X-Apito-Key (non-apt_ keys only)
+  projectId: 'your-project-id',            // Optional default → X-Apito-Project-Id
   timeout: 30000,                          // Request timeout in milliseconds
   tenantId: 'your-tenant-id',              // Optional tenant ID
   httpClient: {                            // Optional axios configuration
@@ -111,6 +113,12 @@ const client = new ApitoClient({
   },
 });
 ```
+
+`accessToken` (or `apiKey` set to an `apt_...` value) is the unified system access token, generated in Console → Access Token, and is always sent as `Authorization: Bearer` (no `X-Apito-Key`, no dual-header). Legacy `cli-`/`sdk-`/`mcp-` prefixed keys are retired — the client throws `TOKEN_FORMAT_RETIRED` immediately instead of sending the request. Plain project API keys (no recognized prefix) continue to use `X-Apito-Key`.
+
+For project-scoped system calls, set `projectId` on the client or pass
+`{ projectId, tenantId? }` as the third argument to `executeGraphQL`. An
+explicit method `projectId` always supplies the matching `X-Apito-Project-Id`.
 
 ### Core Methods
 
@@ -187,10 +195,17 @@ These calls use the admin client and system GraphQL endpoint. They mirror the Go
 
 | Method | Description |
 |--------|-------------|
-| `searchUsers(projectId, limit?, offset?, tenantId?)` | List project end-users. Pro SaaS: pass **`tenantId`** to filter by catalog tenant. |
+| `searchUsers(projectId, limit?, offset?, tenantId?, q?)` | List project end-users. Pro SaaS: pass **`tenantId`** to filter by catalog tenant. Optional **`q`** filters email, username, phone, or id. |
 | `searchTenantsByDomain(projectId, domain)` | Exact domain lookup in project scope; returns `{ tenant }` (null if no match). |
+| `searchTenants(projectId, limit?, offset?, q?, status?)` | Paginated catalog search; returns `{ tenants, count }`. Optional `q` filters name, id, domain, and data. Optional `status`: `active` (default), `deleted`, or `all`. |
 | `createUser(projectId, params)` | Create a local-password user; `params`: `{ password, role?, email?, phone?, tenantId? }`. Pro SaaS: pass **`tenantId`** so the user is created under the correct catalog tenant (omit → engine may default to first active tenant). |
-| `loginUser(params)` | General: `{ projectId, password, email? or phone? }`. SaaS per-tenant DB: **`tenantId` required**. Google OAuth: **`googleOAuthState(projectId)`** then **`loginUser({ projectId, authMethod: 'google', code, state })`**. Native mobile: **`loginUser({ projectId, authMethod: 'google_id_token', idToken })`**. Google login may link a verified email to an existing user instead of creating a duplicate. |
+| `searchPartners({ q?, limit?, offset? })` | Workspace-global sales partners (includes default Direct). **Enterprise / super admin.** |
+| `createPartner({ email, name?, status?, commissionPercent? })` | Channel partner row. **email** required. **name** defaults to email. Optional `commissionPercent` 0–100. Engine rejects the reserved name `Direct`. |
+| `updatePartner(id, { name?, status?, email?, commissionPercent? })` | Cannot rename the default Direct partner. `commissionPercent` alone is allowed. |
+| `createTenantSubscription(params)` | Manual/cash entitlement: `{ tenantId, planTier, partnerId?, issueInvoice?, amount?, currency?, … }`. Empty `partnerId` uses tenant partner or Direct. Engine sets catalog `plan_tier`. |
+| `listTenantInvoices({ subscriptionId?, limit?, offset? })` | Project-scoped invoice history (same rows Console monetization shows). |
+| `cancelTenantSubscription({ subscriptionId })` | GraphQL cancel (manual). Pass `{ projectId, tenantId }` for REST Play/Paddle cancel. |
+| `loginUser(params)` | General: `{ projectId, password, email? or phone? }`. SaaS per-tenant DB: **`tenantId` required**. Google OAuth: **`googleOAuthState(projectId)`** then **`loginUser({ projectId, authMethod: 'google', code, state })`**. Native mobile Google: **`loginUser({ projectId, authMethod: 'google_id_token', idToken })`**. Native mobile Facebook: **`loginUser({ projectId, authMethod: 'facebook_access_token', accessToken })`**. Google/Facebook login may link a verified email to an existing user instead of creating a duplicate. |
 | `googleOAuthState(projectId)` | Returns **`{ state }`** for the Google authorize URL. |
 | `updateUser(userId, params)` | Mutate `email`, `phone`, `role`, and/or **`tenantId`** (pro SaaS scope). Engine rejects duplicate email/phone project-wide when applicable. |
 | `resetUserPassword(userId, password)` | Admin password reset. |
@@ -464,5 +479,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - 📧 Email: support@apito.io
 - 💬 Discord: [Join our community](https://discord.gg/Xb7p2ddC6E)
-- 📖 Documentation: [apito.io/docs](https://apito.io/docs)
+- Documentation: [apito.io/docs](https://apito.io/docs)
 - 🐛 Bug Reports: [GitHub Issues](https://github.com/apito-io/js-admin-sdk/issues)

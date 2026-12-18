@@ -46,9 +46,23 @@ All SDKs expose:
 
 - **GraphQL CRUD** (system GraphQL via `ApitoClient`; optional generated `getSdk` + TanStack hooks in JS)
 - **REST storage**: `uploadFile`, `listFiles`, `deleteFiles` at `/secured/files/upload|list|delete` (paths relative to `restBaseURL`, default `/secured`)
-- **Auth/admin**: `generateTenantToken`, `getTenants`, `createTenant`, `updateTenant`, `deleteTenant`, `loginUser` (password, Google OAuth code, **`google_id_token`**), `googleOAuthState`, `searchUsers`, `searchTenantsByDomain`, `createUser`, `updateUser`, `resetUserPassword`, `deleteUser`
+- **Auth/admin**: `generateTenantToken`, `getTenants`, `searchTenants`, `createTenant`, `updateTenant`, `deleteTenant`, `loginUser` (password, Google OAuth code, **`google_id_token`**), `googleOAuthState`, `searchUsers`, `searchTenantsByDomain`, `createUser`, `updateUser`, `resetUserPassword`, `deleteUser`
+- **ApitoProjectPayment** (engine origin REST, app-user Bearer — not `/secured` files):
+  - `verifyProjectPayment` → `POST /system/v1/project-payment/projects/:projectId/providers/:provider/verify`
+  - `getTenantSubscription` → `GET .../tenants/:tenantId/subscription`
+  - `cancelTenantSubscription({ projectId, tenantId, ... })` → REST `POST .../subscriptions/cancel` (`mode`: `cancel` | `revoke`)
+- **ApitoProjectPayment GraphQL** (system GraphQL, same client as tenants/users):
+  - `createTenantSubscription` / `updateTenantSubscription` / `createTenantInvoice`
+  - `listTenantSubscribers` / `listTenantInvoices` / `getProjectPaymentProviders`
+  - `cancelTenantSubscription({ subscriptionId })` → GraphQL (manual/cash). REST when `projectId` is set.
+  - Types: `ProjectTenantSubscription`, `ProjectTenantInvoice`
+- **Workspace partners** (system GraphQL, workspace-scoped — not per-project):
+  - `searchPartners` / `createPartner` / `updatePartner` — **Enterprise / super admin**
+  - Optional `commissionPercent` (0–100). Direct is always 0.
+  - Optional `partnerId` on `createTenant`, `updateTenant`, `createTenantSubscription` (every plan; empty → Direct)
+  - Types: `ProPartner`, `SearchPartnersResponse`
 
-Pro SaaS user ops accept optional **`tenantId`** / GraphQL `tenant_id` on `searchUsers`, `createUser`, and `updateUser` (in addition to `loginUser`). Omit on general projects.
+Pro SaaS user ops accept optional **`tenantId`** / GraphQL `tenant_id` on `searchUsers`, `createUser`, and `updateUser` (in addition to `loginUser`). Omit on general projects. `searchUsers` also accepts optional **`q`** (email, username, phone, id contains).
 
 ### Cloudflare Workers v1 (`cloudflare_full`)
 
@@ -56,7 +70,7 @@ When the engine URL is a Cloudflare Worker (`-tags cloudflare`), the SDK contrac
 
 | Operation | Workers v1 |
 |-----------|------------|
-| `generateTenantToken`, `getTenants`, `createTenant`, `updateTenant`, `deleteTenant`, `searchTenantsByDomain` | GraphQL error: `tenant management is not available on Cloudflare Workers v1` |
+| `generateTenantToken`, `getTenants`, `searchTenants`, `createTenant`, `updateTenant`, `deleteTenant`, `searchTenantsByDomain` | GraphQL error: `tenant management is not available on Cloudflare Workers v1` |
 | `loginUser` (password / general) | Supported |
 | `loginUser` (`google`, `google_id_token`), `googleOAuthState` | GraphQL error: `google login is not available on Cloudflare Workers v1` |
 

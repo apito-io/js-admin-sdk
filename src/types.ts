@@ -84,6 +84,12 @@ export interface CreateAndUpdateRequest {
   disconnect?: Record<string, any>;
   singlePageData?: boolean;
   forceUpdate?: boolean;
+  /**
+   * Secured updates default to delta mode. Pass false when replacing a
+   * repeated field outright. Delta mode matches rows by `_id` and rejects
+   * a stored row list it cannot index.
+   */
+  deltaUpdate?: boolean;
 }
 
 /** Project end-user from engine system DB (table project_users). */
@@ -91,6 +97,7 @@ export interface User {
   id: string;
   email?: string;
   phone?: string;
+  username?: string;
   role: string;
   tenant_id?: string;
   provider?: string;
@@ -99,7 +106,7 @@ export interface User {
   updated_at?: string;
 }
 
-/** Login via system GraphQL `loginUser`. Password path: use `email` or `phone` per project settings. Google OAuth code path: `authMethod: 'google'`, `code`, `state` from redirect (get `state` first via `googleOAuthState`). Native mobile: `authMethod: 'google_id_token'`, `idToken` from `google_sign_in`. SaaS per-tenant separate DB: pass `tenantId` (required by engine). Google paths: engine may auto-link a verified email to an existing user (no duplicate signup); errors include `google email not verified`, `google account already linked to another user`, `multiple users matched this email`. On Cloudflare Workers v1, Google paths are unavailable (`google login is not available on Cloudflare Workers v1`); password login is supported. */
+/** Login via system GraphQL `loginUser`. Password path: use `email` or `phone` per project settings. OAuth code path: `authMethod` `google`|`facebook`|`github`|`x`|`linkedin` with `code`+`state` (get `state` via `oauthState` / `googleOAuthState`). Native mobile Google: `authMethod: 'google_id_token'`, `idToken`. Native mobile Facebook: `authMethod: 'facebook_access_token'`, `accessToken`. SaaS per-tenant separate DB: pass `tenantId`. */
 export interface LoginUserParams {
   projectId: string;
   tenantId?: string;
@@ -110,10 +117,26 @@ export interface LoginUserParams {
   code?: string;
   state?: string;
   idToken?: string;
+  /** Facebook user access token from the native Facebook SDK. */
+  accessToken?: string;
 }
 
 export interface GoogleOAuthStateResponse {
   state: string;
+}
+
+/** Pre-login project runtime for one platform. Extras are one-key objects. */
+export interface ClientRuntime {
+  platform: string;
+  min_version_name: string;
+  min_build_number: number;
+  force_update: boolean;
+  store_url: string;
+  message_en: string;
+  message_bn: string;
+  maintenance: boolean;
+  maintenance_hours: number;
+  extras: Array<Record<string, string>>;
 }
 
 export interface CreateUserParams {
@@ -176,13 +199,31 @@ export interface DeleteFilesResponse {
   message?: string;
 }
 
-/** One SaaS catalog tenant row from searchTenantsByDomain. */
+/** One SaaS catalog tenant row from searchTenantsByDomain or searchTenants. */
 export interface TenantCatalogSearchRow {
   id: string;
   name: string;
   status?: string;
   domain?: string;
+  /** Control-plane plan: free | paid | paid_plus | ultra */
+  plan_tier?: string;
+  /** Operator amount off the catalog price of plan_tier. Default 0. */
+  subscription_discount?: number;
+  /**
+   * Workspace partner id (Direct when empty). Console admin select this.
+   * Client apps (Astro, Flutter) never request it — omit `includePartner`.
+   */
+  partner_id?: string;
+  suspended_at?: string | null;
+  suspension_reason?: string | null;
+  icon?: string;
   data?: string;
+  created_at?: string;
+}
+
+export interface SearchTenantsResponse {
+  tenants: TenantCatalogSearchRow[];
+  count: number;
 }
 
 export interface TenantByDomainResponse {
@@ -194,8 +235,16 @@ export interface TenantCatalogListItem {
   id: string;
   name: string;
   domain?: string;
+  plan_tier?: string;
+  /** Console admin only. Client apps omit `includePartner`. */
+  partner_id?: string;
   icon?: string;
   data?: string;
+}
+
+/** Opt-in for catalog `partner_id`. Required for Console admin; unused by client apps. */
+export interface TenantCatalogPartnerOptions {
+  includePartner?: boolean;
 }
 
 export interface GetTenantsResponse {
@@ -206,27 +255,394 @@ export interface CreateTenantParams {
   name: string;
   data?: string;
   domain?: string;
+  /** free | paid | paid_plus | ultra (default free on engine). */
+  planTier?: string;
+  /** Workspace partner id. Empty defaults to Direct. Console admin only. */
+  partnerId?: string;
 }
 
 export interface UpdateTenantParams {
   name?: string;
   data?: string;
   domain?: string;
+  /** Workspace partner id. Empty defaults to Direct. Console admin only. */
+  partnerId?: string;
+  /** Operator amount off the catalog price of plan_tier. Must be >= 0. */
+  subscriptionDiscount?: number;
+  /**
+   * @deprecated Engine rejects `plan_tier` on `updateTenant` (ledger-driven entitlement).
+   * Passing this throws client-side; use createTenantSubscription / cancel / Play verify.
+   */
+  planTier?: string;
+}
+
+/** Public GraphQL `myTenant` for the authenticated app-user token. */
+export interface MyTenant {
+  id: string;
+  name?: string;
+  domain?: string;
+  status?: string;
+  plan_tier?: string;
+}
+
+/** ApitoProjectPayment ledger row (REST). */
+export interface ProjectTenantSubscription {
+  id?: string;
+  project_id?: string;
+  tenant_id?: string;
+  plan_tier?: string;
+  provider?: string;
+  status?: string;
+  billing_contact_user_id?: string;
+  external_subscription_id?: string;
+  product_id?: string;
+  current_period_start?: string;
+  current_period_end?: string;
+  cancel_at?: string;
+  created_by?: string;
+  notes?: string;
+  partner_id?: string;
+  billing_interval_months?: number;
+  /** Hourly job opens the next manual period when on. */
+  auto_renew?: boolean;
+  /** draft | issued | paid | void — status of the invoice auto-renew writes. */
+  auto_renew_invoice_status?: string;
+  payment_required?: boolean;
+  /** Partner deal monthly price (Partner Program v4). Locks plan and price. */
+  agreed_monthly_amount?: number;
+  agreed_currency?: string;
+  /** Approved below-minimum request this price used. */
+  price_approval_id?: string;
+  manage_url?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface VerifyProjectPaymentParams {
+  projectId: string;
+  tenantId: string;
+  productId: string;
+  purchaseToken: string;
+  packageName: string;
+  provider?: string;
+  billingContactUserId?: string;
+}
+
+export interface CancelTenantSubscriptionParams {
+  projectId: string;
+  tenantId: string;
+  mode?: 'cancel' | 'revoke' | string;
+  subscriptionId?: string;
+  forceLedgerOnly?: boolean;
+}
+
+/** System GraphQL `cancelTenantSubscription` (manual / ledger). REST cancel still uses `CancelTenantSubscriptionParams`. */
+export interface CancelTenantSubscriptionGraphQLParams {
+  subscriptionId: string;
+  mode?: 'cancel' | 'revoke' | string;
+  forceLedgerOnly?: boolean;
+}
+
+/** System GraphQL `ProjectTenantInvoice`. */
+export interface ProjectTenantInvoice {
+  id?: string;
+  subscription_id?: string;
+  project_id?: string;
+  tenant_id?: string;
+  plan_tier?: string;
+  amount?: number;
+  currency?: string;
+  status?: string;
+  provider?: string;
+  billing_purpose?: string;
+  /** subscription | setup */
+  charge_kind?: string;
+  /** Months a subscription invoice pays for (prepaid 3/6/12). */
+  months_covered?: number;
+  refunded_at?: string;
+  external_payment_id?: string;
+  notes?: string;
+  issued_at?: string;
+  paid_at?: string;
+  created_at?: string;
+  updated_at?: string;
+  /** List queries only. */
+  tenant_name?: string;
+  plan_name?: string;
+}
+
+export interface ProjectPaymentProviders {
+  project_id?: string;
+  webhook_urls?: Record<string, string> | null;
+  updated_at?: string;
+}
+
+export interface UpdateProjectPaymentProvidersParams {
+  googlePlay?: Record<string, unknown>;
+  paddle?: Record<string, unknown>;
+  custom?: Record<string, unknown>;
+}
+
+/** Hosted checkout row. The browser redirect is not proof; `status` is. */
+export interface PaymentTransaction {
+  transaction_id: string;
+  redirect_url?: string;
+  /** Engine review page. Present when checkout asked for `reviewPage`. */
+  checkout_url?: string;
+  status: string;
+}
+
+export function paymentStatusIsTerminal(status: string | undefined): boolean {
+  switch ((status ?? '').trim()) {
+    case 'succeeded':
+    case 'failed':
+    case 'canceled':
+    case 'expired':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** OSS POST .../providers/:provider/checkout. The client does not send an amount. */
+export interface BeginHostedPaymentParams {
+  projectId: string;
+  provider: string;
+  flow?: string;
+  productKey?: string;
+  idempotencyKey?: string;
+}
+
+/** Secured `beginMyHostedPayment`. Price and tenant come from the server. */
+export interface BeginTenantHostedPaymentParams {
+  projectId: string;
+  tenantId: string;
+  provider: string;
+  planTier?: string;
+  productKey?: string;
+  flow?: string;
+  clientPlatform?: string;
+  /** Shop URL the browser opens after the engine finishes with the provider. */
+  returnUrl?: string;
+  /** Record the payment and return `checkout_url` without calling the provider. */
+  reviewPage?: boolean;
+  /** Restaurant or shop profile. The engine fills any field left blank. */
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerAddress?: string;
+}
+
+/** Body for POST .../providers/custom/submit. The app-user session calls this. */
+export interface SubmitCustomPaymentParams {
+  projectId: string;
+  tenantId: string;
+  email?: string;
+  plan: string;
+  amount: number;
+  currency: string;
+  periodMonths: number;
+  paymentReference: string;
+}
+
+export interface ListTenantSubscribersResponse {
+  total: number;
+  subscriptions: ProjectTenantSubscription[];
+}
+
+export interface ListTenantInvoicesResponse {
+  total: number;
+  invoices: ProjectTenantInvoice[];
+}
+
+export interface CreateTenantSubscriptionParams {
+  tenantId: string;
+  planTier: string;
+  billingContactUserId?: string;
+  notes?: string;
+  issueInvoice?: boolean;
+  amount?: number;
+  currency?: string;
+  billingPurpose?: string;
+  /** Workspace partner id. Empty uses tenant.partner_id or Direct. */
+  partnerId?: string;
+  /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. Omit for monthly. */
+  billingIntervalMonths?: number;
+  /**
+   * Partner deal monthly price (Partner Program v4). Required for partner deals in program products.
+   * The invoice is agreedMonthlyAmount × billingIntervalMonths; plan and price then lock.
+   */
+  agreedMonthlyAmount?: number;
+  /** Issues a separate setup invoice. */
+  setupAmount?: number;
+  /** Approved below_minimum change request for this tenant. */
+  priceApprovalId?: string;
+}
+
+export interface UpdateTenantSubscriptionParams {
+  subscriptionId: string;
+  planTier?: string;
+  status?: string;
+  billingContactUserId?: string;
+  notes?: string;
+  /** Workspace partner id. Empty resolves to Direct on the engine. */
+  partnerId?: string;
+  /** RFC3339 UTC. Empty string clears the period end. */
+  currentPeriodEnd?: string;
+  /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. */
+  billingIntervalMonths?: number;
+  autoRenew?: boolean;
+  /** draft | issued | paid | void */
+  autoRenewInvoiceStatus?: string;
+}
+
+export interface CreateTenantInvoiceParams {
+  subscriptionId: string;
+  amount: number;
+  currency?: string;
+  status?: string;
+  provider?: string;
+  notes?: string;
+  billingPurpose?: string;
+  /** subscription (default) | setup */
+  chargeKind?: string;
+  /** Months a subscription invoice pays for. */
+  monthsCovered?: number;
+}
+
+export interface ListTenantSubscribersParams {
+  payingOnly?: boolean;
+  partnerId?: string;
+  tenantId?: string;
+  status?: string;
+  /** Max 200. */
+  limit?: number;
+  offset?: number;
+}
+
+export interface ListTenantInvoicesParams {
+  subscriptionId?: string;
+  tenantId?: string;
+  tenantName?: string;
+  planTier?: string;
+  includeAdjustments?: boolean;
+  partnerId?: string;
+  /** draft | issued | paid | void */
+  status?: string;
+  /** subscription | setup */
+  chargeKind?: string;
+  /** Max 200. */
+  limit?: number;
+  offset?: number;
+}
+
+/** Workspace-global sales partner (not per-project). */
+export interface ProPartner {
+  id?: string;
+  organization_id?: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  avatar_url?: string;
+  status?: string;
+  is_default?: boolean;
+  /** Partner share of tenant subscription revenue (0–100). Direct is always 0. */
+  commission_percent?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SearchPartnersResponse {
+  results: ProPartner[];
+  total: number;
+}
+
+export interface InvoiceProfile {
+  organization_id?: string;
+  legal_name?: string;
+  logo_url?: string;
+  address?: string;
+  phone?: string;
+  extra_lines?: string;
+  updated_at?: string;
+}
+
+export interface ProjectPlanPrice {
+  currency: string;
+  amount: number;
+  default?: boolean;
+}
+
+export interface ProjectPlan {
+  id?: string;
+  name?: string;
+  description?: string;
+  currency?: string;
+  price_monthly?: number;
+  /** Per-currency prices. The default row is the catalog price. */
+  prices?: ProjectPlanPrice[] | null;
+  quotas?: unknown;
+  provider_products?: unknown;
+  system_generated?: boolean;
+}
+
+export interface PartnerProjectRate {
+  partner_id?: string;
+  project_id?: string;
+  organization_id?: string;
+  commission_percent?: number;
+  active?: boolean;
+}
+
+export interface CreatePartnerParams {
+  /** Required. Channel partners are keyed by this Google/contact email. */
+  email: string;
+  /** Optional. Defaults to email when Google (or the caller) omits a name. */
+  name?: string;
+  phone?: string;
+  avatarUrl?: string;
+  status?: string;
+  /** Optional partner share 0–100. Defaults to 0. */
+  commissionPercent?: number;
+}
+
+export interface UpdatePartnerParams {
+  name?: string;
+  email?: string;
+  phone?: string;
+  avatarUrl?: string;
+  status?: string;
+  commissionPercent?: number;
 }
 
 export interface ClientConfig {
   baseURL: string;
   /** REST base (e.g. http://host:5050/system); derived from baseURL when omitted */
   restBaseURL?: string;
-  apiKey: string;
+  /** System access token (`apt_…`) or project API key (`ak_…`). Prefer `accessToken` for automation. */
+  apiKey?: string;
+  /** Alias for system automation token (`apt_…`) → `Authorization: Bearer`. */
+  accessToken?: string;
+  /** Staff session token for `/secured/*` routes (`Authorization: Bearer`). */
+  bearerToken?: string;
+  /**
+   * Console session cookies (`userToken=…; accessToken=…`).
+   * Omits `X-Use-Cookies: false` so the engine can switch project via `X-Apito-Project-Id`.
+   */
+  sessionCookie?: string;
   timeout?: number;
   httpClient?: any;
+  /** Default project scope sent as `X-Apito-Project-Id`. */
+  projectId?: string;
   tenantId?: string;
 }
 
 export interface RequestOptions {
   headers?: Record<string, string>;
   timeout?: number;
+  /** Per-request project scope sent as `X-Apito-Project-Id`. */
+  projectId?: string;
+  tenantId?: string;
 }
 
 export interface SearchOptions {
@@ -248,23 +664,66 @@ export interface InjectedDBOperationInterface {
   executeGraphQL(
     query: string,
     variables?: Record<string, any>,
-    options?: { tenantId?: string }
+    options?: { projectId?: string; tenantId?: string }
   ): Promise<GraphQLResponse>;
   /** @param token Legacy; ignored. Auth uses client API key. */
   generateTenantToken(tenantId: string, duration?: string, role?: string): Promise<string>;
   loginUser(params: LoginUserParams): Promise<LoginUserResponse>;
-  googleOAuthState(projectId: string): Promise<GoogleOAuthStateResponse>;
+	googleOAuthState(projectId: string): Promise<GoogleOAuthStateResponse>;
+  oauthState(projectId: string, provider: string): Promise<GoogleOAuthStateResponse>;
   searchUsers(
     projectId: string,
     limit?: number,
     offset?: number,
-    tenantId?: string
+    tenantId?: string,
+    q?: string
   ): Promise<UsersResponse>;
-  searchTenantsByDomain(projectId: string, domain: string): Promise<TenantByDomainResponse>;
-  getTenants(): Promise<GetTenantsResponse>;
+  searchTenantsByDomain(
+    projectId: string,
+    domain: string,
+    options?: TenantCatalogPartnerOptions
+  ): Promise<TenantByDomainResponse>;
+  searchTenants(
+    projectId: string,
+    limit?: number,
+    offset?: number,
+    q?: string,
+    status?: string,
+    options?: TenantCatalogPartnerOptions
+  ): Promise<SearchTenantsResponse>;
+  getTenant(
+    projectId: string,
+    tenantId: string,
+    status?: string,
+    options?: TenantCatalogPartnerOptions
+  ): Promise<TenantCatalogSearchRow | null>;
+  getTenants(options?: TenantCatalogPartnerOptions): Promise<GetTenantsResponse>;
   createTenant(params: CreateTenantParams): Promise<TenantCatalogSearchRow>;
   updateTenant(tenantId: string, params: UpdateTenantParams): Promise<TenantCatalogSearchRow>;
   deleteTenant(tenantId: string): Promise<boolean>;
+  /** Restore a soft-deleted catalog tenant (status=active). Content and owner stay. */
+  restoreTenant(tenantId: string): Promise<boolean>;
+  /** Public GraphQL: requires app-user JWT against secured/public endpoint. */
+  myTenant(): Promise<MyTenant>;
+  /** Public GraphQL: role ∩ plan ceiling for app-user JWT. */
+  myEffectivePermissions(): Promise<import('./access/permissions.types').EffectivePermissionsSnapshot>;
+  createTenantSubscription(params: CreateTenantSubscriptionParams): Promise<ProjectTenantSubscription>;
+  updateTenantSubscription(params: UpdateTenantSubscriptionParams): Promise<ProjectTenantSubscription>;
+  createTenantInvoice(params: CreateTenantInvoiceParams): Promise<ProjectTenantInvoice>;
+  listTenantSubscribers(params?: {
+    payingOnly?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<ListTenantSubscribersResponse>;
+  listTenantInvoices(params?: {
+    subscriptionId?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<ListTenantInvoicesResponse>;
+  getProjectPaymentProviders(): Promise<ProjectPaymentProviders>;
+  searchPartners(params?: { q?: string; limit?: number; offset?: number }): Promise<SearchPartnersResponse>;
+  createPartner(params: CreatePartnerParams): Promise<ProPartner>;
+  updatePartner(id: string, params: UpdatePartnerParams): Promise<ProPartner>;
   createUser(projectId: string, params: CreateUserParams): Promise<User>;
   updateUser(userId: string, params: UpdateUserParams): Promise<User>;
   resetUserPassword(userId: string, password: string): Promise<boolean>;

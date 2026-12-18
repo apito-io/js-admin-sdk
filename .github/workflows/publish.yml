@@ -26,6 +26,17 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Reject client names and tracked notes
+        run: |
+          if git ls-files .memory .knowledge | grep -q .; then
+            echo "tracked private notes"
+            exit 1
+          fi
+          if git grep -I -i -n -E 'rosna|protiva|udbhabon|kisti|suchok|prottoy' -- ':(exclude).github'; then
+            echo "client name in tree"
+            exit 1
+          fi
+
       - name: Setup Node.js ${{ matrix.node }}
         uses: actions/setup-node@v4
         with:
@@ -49,6 +60,17 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Reject client names and tracked notes
+        run: |
+          if git ls-files .memory .knowledge | grep -q .; then
+            echo "tracked private notes"
+            exit 1
+          fi
+          if git grep -I -i -n -E 'rosna|protiva|udbhabon|kisti|suchok|prottoy' -- ':(exclude).github'; then
+            echo "client name in tree"
+            exit 1
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

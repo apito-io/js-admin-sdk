@@ -4,11 +4,13 @@ import {
   TypedDocumentStructure,
   TypedSearchResult,
   CreateAndUpdateRequest,
+  ValidationError,
 } from '../types';
 
 // Test constants matching Go SDK
 const BaseURL = 'http://localhost:5050/system/graphql';
-const APIKey = 'EhvreBZvFOKYCxWx3xL9xuW4g1WLx3dhdbCWmPhuIaIVI4zeBMk5gUYfuXM4jccwNGjRqitMaNyK1kt6b3S8NKowNXzwFDL6ivZL4rscGu49w8E3vVEYPeyvAgzT0NeTPO9SiJxmI4nBGkMpcBX789VqEfH1tuwacKKivQ4jhLtGt3PsyfmIXX9';
+const APIKey =
+  'EhvreBZvFOKYCxWx3xL9xuW4g1WLx3dhdbCWmPhuIaIVI4zeBMk5gUYfuXM4jccwNGjRqitMaNyK1kt6b3S8NKowNXzwFDL6ivZL4rscGu49w8E3vVEYPeyvAgzT0NeTPO9SiJxmI4nBGkMpcBX789VqEfH1tuwacKKivQ4jhLtGt3PsyfmIXX9';
 
 // Task interface matching Go SDK
 interface Task {
@@ -134,7 +136,10 @@ describe('ApitoClient', () => {
       };
 
       try {
-        const results = await client.getRelationDocuments('test-id', connection);
+        const results = await client.getRelationDocuments(
+          'test-id',
+          connection
+        );
 
         expect(results).toBeDefined();
         console.log('✅ GetRelationDocuments succeeded:', results);
@@ -217,7 +222,10 @@ describe('ApitoClient', () => {
       const client = getTestClient();
 
       try {
-        await client.deleteResource('task', 'a0d50ad7-3001-4be0-92bd-d0daac0af3a9');
+        await client.deleteResource(
+          'task',
+          'a0d50ad7-3001-4be0-92bd-d0daac0af3a9'
+        );
         console.log('✅ DeleteResource succeeded');
       } catch (error) {
         console.log('DeleteResource failed (may be expected):', error);
@@ -225,12 +233,297 @@ describe('ApitoClient', () => {
     }, 30000);
   });
 
+  describe('updateTenant planTier', () => {
+    it('rejects planTier client-side', async () => {
+      const client = new ApitoClient({
+        baseURL: 'http://localhost/system/graphql',
+        apiKey: 'apt_test',
+      });
+      await expect(
+        client.updateTenant('tid', { planTier: 'paid' } as any)
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
+  describe('workspace partners', () => {
+    it('createPartner requires email and defaults name from email', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      await expect(
+        client.createPartner({ email: '', name: 'Acme' })
+      ).rejects.toBeInstanceOf(ValidationError);
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          createPartner: {
+            id: 'p1',
+            name: 'fahim@gmail.com',
+            email: 'fahim@gmail.com',
+          },
+        },
+      } as any);
+      const row = await client.createPartner({ email: 'fahim@gmail.com' });
+      expect(row.name).toBe('fahim@gmail.com');
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        email: 'fahim@gmail.com',
+        name: 'fahim@gmail.com',
+      });
+      spy.mockRestore();
+    });
+
+    it('updatePartner can send commission_percent alone', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { updatePartner: { id: 'p1', commission_percent: 20 } },
+      } as any);
+      const row = await client.updatePartner('p1', { commissionPercent: 20 });
+      expect(row.commission_percent).toBe(20);
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        id: 'p1',
+        commission_percent: 20,
+      });
+      spy.mockRestore();
+    });
+
+    it('searchPartners maps GraphQL payload', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          searchPartners: {
+            total: 1,
+            results: [
+              { id: 'direct-workspace', name: 'Direct', is_default: true },
+            ],
+          },
+        },
+      } as any);
+      const row = await client.searchPartners({ limit: 50 });
+      expect(row.total).toBe(1);
+      expect(row.results[0].id).toBe('direct-workspace');
+      expect(spy.mock.calls[0][1]).toMatchObject({ limit: 50 });
+      spy.mockRestore();
+    });
+
+    it('createTenantSubscription passes partner_id', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { createTenantSubscription: { id: 'sub_1', partner_id: 'p1' } },
+      } as any);
+      const row = await client.createTenantSubscription({
+        tenantId: 't1',
+        planTier: 'paid',
+        partnerId: 'p1',
+      });
+      expect(row.partner_id).toBe('p1');
+      expect(spy.mock.calls[0][1]).toMatchObject({ partner_id: 'p1' });
+      spy.mockRestore();
+    });
+
+    it('updateTenantSubscription passes partner_id and current_period_end', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          updateTenantSubscription: {
+            id: 'sub_1',
+            partner_id: 'p1',
+            current_period_end: '2026-10-01T00:00:00Z',
+          },
+        },
+      } as any);
+      const row = await client.updateTenantSubscription({
+        subscriptionId: 'sub_1',
+        partnerId: 'p1',
+        currentPeriodEnd: '2026-10-01T00:00:00Z',
+      });
+      expect(row.partner_id).toBe('p1');
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        subscription_id: 'sub_1',
+        partner_id: 'p1',
+        current_period_end: '2026-10-01T00:00:00Z',
+      });
+      expect(String(spy.mock.calls[0][0])).toContain('current_period_end');
+      spy.mockRestore();
+    });
+
+    it('updateTenant allows partnerId alone', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { updateTenant: { id: 't1', partner_id: 'p1' } },
+      } as any);
+      const row = await client.updateTenant('t1', { partnerId: 'p1' });
+      expect(row.partner_id).toBe('p1');
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        tenant_id: 't1',
+        partner_id: 'p1',
+      });
+      expect(String(spy.mock.calls[0][0])).toContain('partner_id');
+      spy.mockRestore();
+    });
+
+    it('client app tenant lookup omits partner_id unless includePartner', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          searchTenantsByDomain: {
+            tenant: { id: 't1', name: 'HGT', domain: 'hgt' },
+          },
+        },
+      } as any);
+      await client.searchTenantsByDomain('proj', 'hgt');
+      expect(String(spy.mock.calls[0][0])).not.toContain('partner_id');
+      await client.searchTenantsByDomain('proj', 'hgt', {
+        includePartner: true,
+      });
+      expect(String(spy.mock.calls[1][0])).toContain('partner_id');
+      spy.mockRestore();
+    });
+
+    it('updateTenant sends subscriptionDiscount and rejects a negative one', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      await expect(
+        client.updateTenant('t1', { subscriptionDiscount: -1 })
+      ).rejects.toBeInstanceOf(ValidationError);
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { updateTenant: { id: 't1', subscription_discount: 300 } },
+      } as any);
+      await client.updateTenant('t1', { subscriptionDiscount: 300 });
+      expect(spy.mock.calls[0][1]).toMatchObject({ subscription_discount: 300 });
+      expect(String(spy.mock.calls[0][0])).toContain('subscription_discount');
+      expect(String(spy.mock.calls[0][0])).not.toContain('plan_tier:');
+      spy.mockRestore();
+    });
+
+    it('updateTenant without partnerId omits partner_id from the document', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { updateTenant: { id: 't1', name: 'HGT' } },
+      } as any);
+      await client.updateTenant('t1', { data: '{}' });
+      expect(String(spy.mock.calls[0][0])).not.toContain('partner_id');
+      expect(spy.mock.calls[0][1]).not.toHaveProperty('partner_id');
+      spy.mockRestore();
+    });
+  });
+
+  describe('ApitoProjectPayment GraphQL', () => {
+    it('createTenantSubscription requires tenantId and planTier', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      await expect(
+        client.createTenantSubscription({ tenantId: '', planTier: 'paid' })
+      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(
+        client.createTenantSubscription({ tenantId: 't1', planTier: '' })
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('createTenantSubscription maps GraphQL payload', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          createTenantSubscription: {
+            id: 'sub_1',
+            plan_tier: 'paid',
+            tenant_id: 't1',
+          },
+        },
+      } as any);
+      const row = await client.createTenantSubscription({
+        tenantId: 't1',
+        planTier: 'paid',
+        issueInvoice: true,
+        amount: 799,
+        currency: 'BDT',
+      });
+      expect(row.id).toBe('sub_1');
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        tenant_id: 't1',
+        plan_tier: 'paid',
+        issue_invoice: true,
+        amount: 799,
+        currency: 'BDT',
+      });
+      spy.mockRestore();
+    });
+
+    it('cancelTenantSubscription without projectId uses GraphQL', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { cancelTenantSubscription: { id: 'sub_1', status: 'canceled' } },
+      } as any);
+      const row = await client.cancelTenantSubscription({
+        subscriptionId: 'sub_1',
+        mode: 'cancel',
+      });
+      expect(row.id).toBe('sub_1');
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        subscription_id: 'sub_1',
+        mode: 'cancel',
+      });
+      spy.mockRestore();
+    });
+
+    it('listTenantInvoices maps list payload', async () => {
+      const client = new ApitoClient({
+        baseURL: BaseURL,
+        apiKey: 'apt_test',
+      });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          listTenantInvoices: {
+            total: 1,
+            invoices: [{ id: 'inv_1', amount: 799, currency: 'BDT' }],
+          },
+        },
+      } as any);
+      const out = await client.listTenantInvoices({ subscriptionId: 'sub_1' });
+      expect(out.total).toBe(1);
+      expect(out.invoices[0].id).toBe('inv_1');
+      spy.mockRestore();
+    });
+  });
+
   describe('GenerateTenantToken', () => {
     it('should generate tenant token', async () => {
       const client = getTestClient();
 
       try {
-        const token = await client.generateTenantToken('ba0ee756-6aea-43a6-b052-c7baab3da91c');
+        const token = await client.generateTenantToken(
+          'ba0ee756-6aea-43a6-b052-c7baab3da91c'
+        );
 
         expect(token).toBeDefined();
         expect(typeof token).toBe('string');
@@ -251,7 +544,13 @@ describe('ApitoClient', () => {
       }
       const client = getTestClient();
       try {
-        const { count, users } = await client.searchUsers(projectId, 10, 0);
+        const { count, users } = await client.searchUsers(
+          projectId,
+          10,
+          0,
+          undefined,
+          'alice'
+        );
         expect(count).toBeGreaterThanOrEqual(0);
         console.log('✅ searchUsers:', count, users?.length);
       } catch (error) {
@@ -267,11 +566,49 @@ describe('ApitoClient', () => {
       }
       const client = getTestClient();
       try {
-        const { tenant } = await client.searchTenantsByDomain(projectId, 'example.invalid');
+        const { tenant } = await client.searchTenantsByDomain(
+          projectId,
+          'example.invalid'
+        );
         expect(tenant === null || typeof tenant?.id === 'string').toBe(true);
         console.log('✅ searchTenantsByDomain:', tenant ? 'match' : 'no match');
       } catch (error) {
         console.log('searchTenantsByDomain failed (may be expected):', error);
+      }
+    }, 30000);
+
+    it('should search tenants when APITO_PROJECT_ID is set', async () => {
+      const projectId = process.env.APITO_PROJECT_ID;
+      if (!projectId) {
+        console.log('searchTenants: skipped — set APITO_PROJECT_ID');
+        return;
+      }
+      const client = getTestClient();
+      try {
+        const { count, tenants } = await client.searchTenants(projectId, 10, 0);
+        expect(count).toBeGreaterThanOrEqual(0);
+        console.log('✅ searchTenants:', count, tenants?.length);
+      } catch (error) {
+        console.log('searchTenants failed (may be expected):', error);
+      }
+    }, 30000);
+
+    it('should get tenant by exact id when APITO_PROJECT_ID and APITO_TENANT_ID are set', async () => {
+      const projectId = process.env.APITO_PROJECT_ID;
+      const tenantId = process.env.APITO_TENANT_ID;
+      if (!projectId || !tenantId) {
+        console.log(
+          'getTenant: skipped — set APITO_PROJECT_ID and APITO_TENANT_ID'
+        );
+        return;
+      }
+      const client = getTestClient();
+      try {
+        const tenant = await client.getTenant(projectId, tenantId);
+        expect(tenant?.id).toBe(tenantId);
+        console.log('✅ getTenant:', tenant?.name ?? tenant?.id);
+      } catch (error) {
+        console.log('getTenant failed (may be expected):', error);
       }
     }, 30000);
 
@@ -462,14 +799,20 @@ describe('TypedOperations Integration Tests', () => {
           },
         };
 
-        const results = await typed.searchResourcesTyped<Task>('task', filter, false);
+        const results = await typed.searchResourcesTyped<Task>(
+          'task',
+          filter,
+          false
+        );
 
         console.log(`Found ${results.count} tasks`);
 
         // All results are strongly typed
         for (let i = 0; i < Math.min(3, results.results.length); i++) {
           const task = results.results[i];
-          console.log(`Task ${i + 1}: ${task.data.name} - ${task.data.progress}`);
+          console.log(
+            `Task ${i + 1}: ${task.data.name} - ${task.data.progress}`
+          );
 
           // Type safety verification - no need for type assertions!
           expect(typeof task.data.name).toBe('string');
@@ -532,6 +875,90 @@ describe('Error Handling', () => {
   });
 });
 
+describe('Unified access token auth headers', () => {
+  it('sends only Authorization: Bearer (no X-Apito-Key) for apt_ access tokens', () => {
+    const client = new ApitoClient({
+      baseURL: BaseURL,
+      accessToken: 'apt_abc123',
+      timeout: 30000,
+    });
+    const headers = (client as any).authHeaders();
+    expect(headers.Authorization).toBe('Bearer apt_abc123');
+    expect(headers['X-Use-Cookies']).toBe('false');
+    expect(headers['X-Apito-Key']).toBeUndefined();
+  });
+
+  it('accepts apt_ via the legacy apiKey field too', () => {
+    const client = new ApitoClient({
+      baseURL: BaseURL,
+      apiKey: 'apt_abc123',
+      timeout: 30000,
+    });
+    const headers = (client as any).authHeaders();
+    expect(headers.Authorization).toBe('Bearer apt_abc123');
+    expect(headers['X-Apito-Key']).toBeUndefined();
+  });
+
+  it('falls back to X-Apito-Key for legacy project API keys without a recognized prefix', () => {
+    const client = getTestClient();
+    const headers = (client as any).authHeaders();
+    expect(headers['X-Apito-Key']).toBe(APIKey);
+    expect(headers.Authorization).toBeUndefined();
+  });
+
+  it('rejects retired cli-/sdk-/mcp- token prefixes with TOKEN_FORMAT_RETIRED', () => {
+    for (const prefix of ['cli-', 'sdk-', 'mcp-']) {
+      expect(
+        () =>
+          new ApitoClient({
+            baseURL: BaseURL,
+            apiKey: `${prefix}legacy`,
+            timeout: 30000,
+          })
+      ).toThrow(/TOKEN_FORMAT_RETIRED/);
+    }
+  });
+
+  it('uses only the canonical project header for config and per-request overrides', () => {
+    const client = new ApitoClient({
+      baseURL: BaseURL,
+      accessToken: 'apt_abc123',
+      projectId: 'project-config',
+    });
+    const configured = (client as any).authHeaders({});
+    expect(configured.Authorization).toBe('Bearer apt_abc123');
+    expect(configured['X-Use-Cookies']).toBe('false');
+    expect(configured['X-Apito-Project-Id']).toBe('project-config');
+    expect(configured['X-Apito-Key']).toBeUndefined();
+
+    const overridden = (client as any).authHeaders({
+      projectId: 'project-request',
+    });
+    expect(overridden['X-Apito-Project-Id']).toBe('project-request');
+  });
+
+  it('passes explicit project and tenant ids as matching request scopes', async () => {
+    const client = new ApitoClient({
+      baseURL: BaseURL,
+      accessToken: 'apt_abc123',
+    });
+    const execute = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+      data: { searchUsers: { count: 0, users: [] } },
+    });
+
+    await client.searchUsers('project-method', 10, 0, 'tenant-method');
+
+    expect(execute).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        project_id: 'project-method',
+        tenant_id: 'tenant-method',
+      }),
+      { projectId: 'project-method', tenantId: 'tenant-method' }
+    );
+  });
+});
+
 // Example usage for documentation
 describe('Example Usage', () => {
   it('should demonstrate basic CRUD operations', () => {
@@ -547,5 +974,125 @@ describe('Example Usage', () => {
     // const taskProgress = task.data.progress;
 
     expect(client).toBeDefined();
+  });
+});
+
+describe('Operator credential guards', () => {
+  it('rejects every privileged SDK surface before it can execute with a bootstrap key', async () => {
+    const client = new ApitoClient({
+      baseURL: BaseURL,
+      apiKey: 'ak_bootstrap',
+    });
+    const execute = jest.spyOn(client, 'executeGraphQL');
+
+    const calls = [
+      () => client.searchUsers('project'),
+      () => client.searchTenants('project'),
+      () => client.getTenants(),
+      () => client.createTenant({ name: 'tenant' }),
+      () => client.updateTenant('tenant', { name: 'renamed' }),
+      () => client.deleteTenant('tenant'),
+      () => client.restoreTenant('tenant'),
+      () => client.createUser('project', { password: 'password' }),
+      () => client.updateUser('user', { role: 'admin' }),
+      () => client.resetUserPassword('user', 'password'),
+      () => client.deleteUser('user'),
+      () => client.getSingleResource('model', 'row'),
+      () => client.searchResources('model'),
+      () => client.getRelationDocuments('row', { model: 'model' }),
+      () => client.createNewResource({ model: 'model', payload: { value: 1 } }),
+      () =>
+        client.updateResource({
+          model: 'model',
+          id: 'row',
+          payload: { value: 1 },
+        }),
+      () => client.deleteResource('model', 'row'),
+      () => client.debug('stage'),
+      () =>
+        client.createTenantSubscription({
+          tenantId: 'tenant',
+          planTier: 'pro',
+        }),
+      () =>
+        client.updateTenantSubscription({
+          subscriptionId: 'subscription',
+          status: 'active',
+        }),
+      () => client.cancelTenantSubscription({ subscriptionId: 'subscription' }),
+      () =>
+        client.createTenantInvoice({
+          subscriptionId: 'subscription',
+          amount: 1,
+        }),
+      () => client.listTenantSubscribers(),
+      () => client.listTenantInvoices(),
+      () => client.getProjectPlans(),
+      () => client.markInvoicePaid('invoice'),
+      () => client.getInvoiceProfile(),
+      () => client.updateInvoiceProfile({ legalName: 'Apito' }),
+      () => client.getProjectPaymentProviders(),
+      () => client.searchPartners(),
+      () => client.createPartner({ email: 'operator@example.com' }),
+      () => client.updatePartner('partner', { name: 'Operator' }),
+      () => client.listPartnerProjectRates(),
+      () =>
+        client.upsertPartnerProjectRate({
+          partnerId: 'partner',
+          projectId: 'project',
+        }),
+      () =>
+        client.verifyProjectPayment({
+          projectId: 'project',
+          tenantId: 'tenant',
+          productId: 'product',
+          purchaseToken: 'purchase',
+          packageName: 'package',
+        }),
+      () => client.getTenantSubscription('project', 'tenant'),
+      () => client.downloadInvoiceReceipt('project', 'invoice'),
+    ];
+
+    for (const call of calls) {
+      await expect(call()).rejects.toThrow(/OPERATOR_CREDENTIAL_REQUIRED/);
+    }
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('lets an app-user session call project-payment without an operator token', async () => {
+    const client = new ApitoClient({
+      baseURL: 'http://127.0.0.1:1/system/graphql',
+      apiKey: 'session-jwt',
+    });
+    await expect(
+      client.submitCustomPayment({
+        projectId: 'project',
+        tenantId: 'tenant',
+        plan: 'pro',
+        amount: 200,
+        currency: 'BDT',
+        periodMonths: 1,
+        paymentReference: 'AbCdEf',
+      })
+    ).rejects.not.toThrow(/OPERATOR_CREDENTIAL_REQUIRED/);
+  });
+
+  it('keeps self-service auth and exact-domain lookup available to a bootstrap key', async () => {
+    const client = new ApitoClient({
+      baseURL: BaseURL,
+      apiKey: 'ak_bootstrap',
+    });
+    const execute = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+      data: {
+        searchTenantsByDomain: { tenant: null },
+      },
+    } as any);
+
+    await expect(
+      client.searchTenantsByDomain('project', 'example.invalid')
+    ).resolves.toEqual({
+      tenant: null,
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });

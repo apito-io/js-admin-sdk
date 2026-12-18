@@ -1,19 +1,35 @@
 import {
-  apitoConnectionFilterConditionType,
   apitoGraphQLComposedTypeName,
+  apitoListCountKeyConditionType,
   apitoListCountWhereInputType,
   apitoListGraphQLTypeName,
+  apitoListKeyConditionType,
   apitoMultipleResourceName,
   apitoSingularGraphQLTypeName,
   apitoSingularResourceName,
   apitoSortInputType,
   apitoWhereInputType,
+  apitoWhereRelationFilterConditionType,
+  listCountQueryRootKey,
+  listQueryRootKey,
   pascalFromAnyModelId,
 } from './apitoGraphqlNames';
 
+export type DocumentBuilderOptions = {
+  /** When false, list/count omit the `relation` argument (e.g. staff/notice). */
+  supportsConnection?: boolean;
+};
+
 /** Builds GraphQL operation strings (aligned with flutter_admin_sdk DocumentBuilder). */
 export class DocumentBuilder {
-  constructor(private readonly model: string) {}
+  private readonly supportsConnection: boolean;
+
+  constructor(
+    private readonly model: string,
+    options: DocumentBuilderOptions = {},
+  ) {
+    this.supportsConnection = options.supportsConnection !== false;
+  }
 
   private get listField() {
     return apitoMultipleResourceName(this.model);
@@ -31,44 +47,92 @@ export class DocumentBuilder {
     return apitoSingularGraphQLTypeName(this.model);
   }
 
-  buildListQuery(fields: string[]): string {
+  buildListQuery(fields: string[], connectionBlock = ''): string {
+    if (!this.supportsConnection) {
+      return this.buildListQueryWithoutConnection(fields);
+    }
+
     const vars = [
-      `$connection: ${apitoConnectionFilterConditionType(this.model)}`,
+      `$relation: ${apitoWhereRelationFilterConditionType(this.model)}`,
       `$where: ${apitoWhereInputType(this.model)}`,
       `$whereCount: ${apitoListCountWhereInputType(this.model)}`,
       `$sort: ${apitoSortInputType(this.model)}`,
+      `$_key: ${apitoListKeyConditionType(this.model)}`,
+      `$_keyCount: ${apitoListCountKeyConditionType(this.model)}`,
       `$page: Int`,
       `$limit: Int`,
     ].join('\n    ');
 
+    const connectionLines = connectionBlock
+      ? `\n    ${connectionBlock.split('\n').join('\n    ')}\n`
+      : '\n';
+
     return `query Get${this.listPascal}(
     ${vars}
 ) {
-  ${this.listField}(connection: $connection, where: $where, sort: $sort, page: $page, limit: $limit) {
+  ${this.listField}(relation: $relation, where: $where, sort: $sort, _key: $_key, page: $page, limit: $limit) {
     id
     data {
       ${fields.join('\n      ')}
     }
-    
+    ${connectionLines}
     meta {
       created_at
       status
       updated_at
     }
-  }    ${this.countField}(connection: $connection, where: $whereCount, page: $page, limit: $limit) {
+  }    ${this.countField}(relation: $relation, where: $whereCount, _key: $_keyCount, page: $page, limit: $limit) {
       total
     }
 }`;
   }
 
-  buildGetQuery(fields: string[]): string {
+  /** List/count without `connection` (legacy v3 list fields). */
+  buildListQueryWithoutConnection(fields: string[]): string {
+    const listField = listQueryRootKey(this.model);
+    const countField = listCountQueryRootKey(this.model);
+    const vars = [
+      `$where: ${apitoWhereInputType(this.model)}`,
+      `$whereCount: ${apitoListCountWhereInputType(this.model)}`,
+      `$sort: ${apitoSortInputType(this.model)}`,
+      `$_key: ${apitoListKeyConditionType(this.model)}`,
+      `$_keyCount: ${apitoListCountKeyConditionType(this.model)}`,
+      `$page: Int`,
+      `$limit: Int`,
+    ].join(',\n    ');
+
+    return `query Get${this.listPascal}(
+    ${vars}
+) {
+  ${listField}(where: $where, sort: $sort, _key: $_key, page: $page, limit: $limit) {
+    id
+    data {
+      ${fields.join('\n      ')}
+    }
+    meta {
+      created_at
+      status
+      updated_at
+    }
+  }
+  ${countField}(where: $whereCount, _key: $_keyCount, page: $page, limit: $limit) {
+    total
+  }
+}`;
+  }
+
+  buildGetQuery(fields: string[], connectionBlock = ''): string {
+    const connectionLines = connectionBlock
+      ? `\n    ${connectionBlock.split('\n').join('\n    ')}\n`
+      : '\n';
+
     return `query Get${this.singularPascal}($id: String!) {
   ${this.singularField}(_id: $id) {
     id
     data {
       ${fields.join('\n      ')}
     }
-    
+    ${connectionLines}
     meta {
       created_at
       status
@@ -80,6 +144,21 @@ export class DocumentBuilder {
 
   buildCreateMutation(fields: string[]): string {
     const payload = apitoGraphQLComposedTypeName(this.model, 'Create_Payload');
+    if (!this.supportsConnection) {
+      return `mutation Create${this.singularPascal}($payload: ${payload}!) {
+  create${this.singularPascal}(payload: $payload, status: published) {
+    id
+    data {
+      ${fields.join('\n      ')}
+    }
+    meta {
+      created_at
+      status
+      updated_at
+    }
+  }
+}`;
+    }
     const connect = apitoGraphQLComposedTypeName(this.model, 'Relation_Connect_Payload');
     return `mutation Create${this.singularPascal}($payload: ${payload}!, $connect: ${connect}) {
   create${this.singularPascal}(payload: $payload, connect: $connect, status: published) {
@@ -98,6 +177,25 @@ export class DocumentBuilder {
 
   buildUpdateMutation(fields: string[]): string {
     const payload = apitoGraphQLComposedTypeName(this.model, 'Update_Payload');
+    if (!this.supportsConnection) {
+      return `mutation Update${this.singularPascal}(
+    $id: String!,
+    $deltaUpdate: Boolean,
+    $payload: ${payload}!
+) {
+  update${this.singularPascal}(_id: $id, deltaUpdate: $deltaUpdate, payload: $payload, status: published) {
+    id
+    data {
+      ${fields.join('\n      ')}
+    }
+    meta {
+      created_at
+      status
+      updated_at
+    }
+  }
+}`;
+    }
     const connect = apitoGraphQLComposedTypeName(this.model, 'Relation_Connect_Payload');
     const disconnect = apitoGraphQLComposedTypeName(this.model, 'Relation_Disconnect_Payload');
     return `mutation Update${this.singularPascal}(
@@ -129,16 +227,16 @@ export class DocumentBuilder {
 }`;
   }
 
-  generateGraphqlFile(fieldNames: string[]): string {
+  generateGraphqlFile(fieldNames: string[], connectionBlock = ''): string {
     const fields = fieldNames.filter((f) => f !== 'id');
     const resolved = fields.length > 0 ? fields : ['id'];
     return [
       '# AUTO-GENERATED — DO NOT EDIT',
       `# Model: ${this.model}`,
       '',
-      this.buildListQuery(resolved),
+      this.buildListQuery(resolved, connectionBlock),
       '',
-      this.buildGetQuery(resolved),
+      this.buildGetQuery(resolved, connectionBlock),
       '',
       this.buildCreateMutation(resolved),
       '',
