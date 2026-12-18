@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 3.15.3 — 2026-12-18
+
+- The HTTP 200 mutation-failure test uses a real `ok: true` response, so publish runs the GraphQL error path.
+
 ## 3.15.2 — 2026-12-18
 
 - Sync the lockfile so the public package can publish.

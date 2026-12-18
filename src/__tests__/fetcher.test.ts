@@ -32,6 +32,7 @@ describe("createBearerApitoFetcher", () => {
   it("throws on HTTP 200 mutation failure with null root + errors", async () => {
     global.fetch = jest.fn().mockResolvedValue({
       status: 200,
+      ok: true,
       json: async () => ({
         data: { createImport: null },
         errors: [
