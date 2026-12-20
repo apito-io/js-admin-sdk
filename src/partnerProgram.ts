@@ -244,6 +244,9 @@ export interface PartnerDashboard {
     clawbacks: number;
     forfeited: number;
     earned: number;
+    /** Accrued + in payout + paid with an accrue date in this UTC calendar month / year. */
+    earned_this_month?: number;
+    earned_this_year?: number;
   };
   paid_live_by_month: { period: string; count: number }[] | null;
   paid_live_active: number;
@@ -260,6 +263,53 @@ export interface PartnerDashboard {
   zones: PartnerZone[] | null;
   pending_reviews: PartnerTargetReview[] | null;
   missing_rule_warnings?: string[];
+  /** Monthly commission percent now: the partner's own % (rate_source "partner") or their band ("band"). */
+  rate_percent?: number;
+  rate_source?: 'partner' | 'band';
+  /** The partner's customers' invoices (independent of the program switch). Engines before v2.7.15 omit it. */
+  sales?: PartnerSales | null;
+}
+
+/** One invoice row in the partner dashboard lists. */
+export interface PartnerSalesInvoice {
+  id: string;
+  project_id: string;
+  label?: string;
+  tenant_id: string;
+  tenant_name?: string;
+  amount: number;
+  currency?: string;
+  status: string;
+  charge_kind: string;
+  provider?: string;
+  issued_at?: string;
+  paid_at?: string;
+}
+
+/**
+ * What a partner's customers paid and owe. "Collected" = paid revenue invoices by paid date (cash in);
+ * "billed" = paid or open revenue invoices by issue date. Refunded and void invoices count in neither.
+ */
+export interface PartnerSales {
+  currency: string;
+  collected_this_month: number;
+  collected_this_year: number;
+  collected_all_time: number;
+  payments_this_month: number;
+  billed_this_month: number;
+  billed_this_year: number;
+  dues: number;
+  due_invoices: number;
+  oldest_due_at?: string;
+  customers: number;
+  active_customers: number;
+  /** Last 12 UTC months, oldest first. */
+  by_month: { period: string; collected: number; billed: number; payments: number }[];
+  by_product: { project_id: string; label?: string; customers: number; collected_this_month: number; collected_this_year: number; dues: number }[];
+  /** Last 20 paid invoices, newest first. */
+  recent_payments: PartnerSalesInvoice[];
+  /** Every open (issued) invoice, oldest first. */
+  open_invoices: PartnerSalesInvoice[];
 }
 
 export interface PartnerSummary {
@@ -278,6 +328,10 @@ export interface PartnerSummary {
   cancels: number;
   pending_requests: number;
   pending_reviews: number;
+  rate_percent?: number;
+  collected_this_month?: number;
+  collected_this_year?: number;
+  dues?: number;
 }
 
 export interface DealCheck {
@@ -656,7 +710,11 @@ export class PartnerProgramClient {
     return this.call('mutation', 'decidePartnerTargetReview', { id: params.id, decision: params.decision, note: params.note, actor: params.actor }, { required: ['id', 'decision'] });
   }
 
-  /** Runs the hourly cycle now (slots, due months, clawbacks, leads, reviews, reconcile). */
+  /**
+   * Runs the hourly cycle now (slots, due months, clawbacks, leads, reviews, reconcile). The reconcile records
+   * commission for every paid invoice since the config's effective_from that has none yet (e.g. paid while the
+   * program was off), so call it after switching the program on or adding a price rule.
+   */
   runCycle(): Promise<Record<string, number>> {
     return this.call('mutation', 'runPartnerProgramCycle');
   }

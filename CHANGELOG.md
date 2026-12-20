@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.15.4 — 2026-12-20
+
+- **Partner dashboard:** `PartnerDashboard` adds `sales` (`PartnerSales`: collected and billed this month and year, dues, last 12 months, per product, recent payments, open invoices; engine v2.7.15+), `rate_percent` / `rate_source`, and `totals.earned_this_month` / `earned_this_year`. `PartnerSummary` adds `rate_percent`, `collected_this_month`, `collected_this_year`, `dues`. All optional, so older engines still type-check.
+- `partnerProgram.runCycle()` documents that its reconcile records commission for invoices paid while the program was off.
+
 ## 3.15.3 — 2026-12-18
 
 - The HTTP 200 mutation-failure test uses a real `ok: true` response, so publish runs the GraphQL error path.
