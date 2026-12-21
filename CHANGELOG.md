@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 3.16.0 — 2026-12-21
+
+- **Needs engine v2.8.0 or newer.** Subscription results now ask for `trial_ends_at`, `next_invoice_amount`, `next_invoice_currency`, `grace_days`, `effective_grace_days`, `ended_at`, `replaced_by`, `replaces`. Older engines reject those fields.
+- `createTenantSubscription`: `trialDays`, `trialEndsAt`, `graceDays`, `autoRenew`, `autoRenewInvoiceStatus`, `replace`. Without `replace`, a tenant that already has a live subscription is refused.
+- `updateTenantSubscription`: `graceDays` (`null` resets to the default 3), `trialEndsAt` (trialing only).
+- `createTenantInvoice` / `markInvoicePaid`: with engine v2.8.1, paying an invoice for a further period moves a manual subscription's period end by `monthsCovered`.
+- New `voidTenantInvoice(invoiceId, note?)` for draft or issued invoices.
+- New `getTenantSubscriptionDetail(tenantId, subscriptionId)`: due amount, open invoices, last paid, and linked payment transactions.
+- Types: `TenantSubscriptionStatus` (`trialing` / `active` / `past_due` / `canceled` / `expired` / `ended`), `LIVE_SUBSCRIPTION_STATUSES`, `SubscriptionTransaction`.
 
 ## 3.15.4 — 2026-12-20
 

@@ -1667,6 +1667,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
     auto_renew auto_renew_invoice_status payment_required
     agreed_monthly_amount agreed_currency price_approval_id
     created_by notes partner_id manage_url created_at updated_at
+    trial_ends_at next_invoice_amount next_invoice_currency
+    grace_days effective_grace_days ended_at replaced_by replaces
   `;
 
   private static readonly TENANT_INVOICE_FIELDS = `
@@ -1708,6 +1710,12 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $agreed_monthly_amount: Float
         $setup_amount: Float
         $price_approval_id: String
+        $trial_days: Int
+        $trial_ends_at: String
+        $grace_days: Int
+        $auto_renew: Boolean
+        $auto_renew_invoice_status: String
+        $replace: Boolean
       ) {
         createTenantSubscription(
           tenant_id: $tenant_id
@@ -1723,6 +1731,12 @@ export class ApitoClient implements InjectedDBOperationInterface {
           agreed_monthly_amount: $agreed_monthly_amount
           setup_amount: $setup_amount
           price_approval_id: $price_approval_id
+          trial_days: $trial_days
+          trial_ends_at: $trial_ends_at
+          grace_days: $grace_days
+          auto_renew: $auto_renew
+          auto_renew_invoice_status: $auto_renew_invoice_status
+          replace: $replace
         ) {
           ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
         }
@@ -1754,6 +1768,14 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params.setupAmount !== undefined) variables.setup_amount = params.setupAmount;
     const approval = (params.priceApprovalId ?? '').trim();
     if (approval) variables.price_approval_id = approval;
+    if (params.trialDays !== undefined) variables.trial_days = params.trialDays;
+    const trialEndsAt = (params.trialEndsAt ?? '').trim();
+    if (trialEndsAt) variables.trial_ends_at = trialEndsAt;
+    if (params.graceDays !== undefined) variables.grace_days = params.graceDays;
+    if (params.autoRenew !== undefined) variables.auto_renew = params.autoRenew;
+    const createRenewStatus = (params.autoRenewInvoiceStatus ?? '').trim();
+    if (createRenewStatus) variables.auto_renew_invoice_status = createRenewStatus;
+    if (params.replace !== undefined) variables.replace = params.replace;
     const response = await this.executeGraphQL(query, variables, { tenantId });
     const row = response.data?.createTenantSubscription as
       ProjectTenantSubscription | undefined;
@@ -1785,6 +1807,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $billing_interval_months: Int
         $auto_renew: Boolean
         $auto_renew_invoice_status: String
+        $grace_days: Int
+        $trial_ends_at: String
       ) {
         updateTenantSubscription(
           subscription_id: $subscription_id
@@ -1797,6 +1821,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
           billing_interval_months: $billing_interval_months
           auto_renew: $auto_renew
           auto_renew_invoice_status: $auto_renew_invoice_status
+          grace_days: $grace_days
+          trial_ends_at: $trial_ends_at
         ) {
           ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
         }
@@ -1824,6 +1850,12 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params.autoRenew !== undefined) variables.auto_renew = params.autoRenew;
     const autoStatus = (params.autoRenewInvoiceStatus ?? '').trim();
     if (autoStatus) variables.auto_renew_invoice_status = autoStatus;
+    if (params.graceDays !== undefined) {
+      // null or -1 resets to the project default (3 days).
+      variables.grace_days = params.graceDays === null ? -1 : params.graceDays;
+    }
+    const updTrialEnd = (params.trialEndsAt ?? '').trim();
+    if (updTrialEnd) variables.trial_ends_at = updTrialEnd;
     const response = await this.executeGraphQL(query, variables);
     const row = response.data?.updateTenantSubscription as
       ProjectTenantSubscription | undefined;
@@ -2089,6 +2121,57 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const row = response.data?.refundTenantInvoice as ProjectTenantInvoice | undefined;
     if (!row?.id) throw new ValidationError('Invalid response format for refundTenantInvoice');
     return row;
+  }
+
+  /** Voids a draft or issued invoice (for example one billed during a free trial). Paid invoices must be refunded. */
+  async voidTenantInvoice(invoiceId: string, note?: string): Promise<ProjectTenantInvoice> {
+    this.assertOperatorCredential('voidTenantInvoice');
+    const id = (invoiceId ?? '').trim();
+    if (!id) throw new ValidationError('invoiceId is required');
+    const variables: Record<string, unknown> = { invoice_id: id };
+    if ((note ?? '').trim()) variables.note = note!.trim();
+    const response = await this.executeGraphQL(
+      `mutation VoidTenantInvoice($invoice_id: String!, $note: String) {
+        voidTenantInvoice(invoice_id: $invoice_id, note: $note) { ${ApitoClient.TENANT_INVOICE_FIELDS} }
+      }`,
+      variables
+    );
+    const row = response.data?.voidTenantInvoice as ProjectTenantInvoice | undefined;
+    if (!row?.id) throw new ValidationError('Invalid response format for voidTenantInvoice');
+    return row;
+  }
+
+  /**
+   * One subscription with its balance (due, open invoices, last paid) and its payment
+   * transactions. Returns null when the subscription is not found.
+   */
+  async getTenantSubscriptionDetail(
+    tenantId: string,
+    subscriptionId: string
+  ): Promise<ProjectTenantSubscription | null> {
+    this.assertOperatorCredential('getTenantSubscriptionDetail');
+    const tid = (tenantId ?? '').trim();
+    const sid = (subscriptionId ?? '').trim();
+    if (!tid) throw new ValidationError('tenantId is required');
+    if (!sid) throw new ValidationError('subscriptionId is required');
+    const response = await this.executeGraphQL(
+      `query TenantSubscriptionDetail($tenant_id: String) {
+        listTenantSubscribers(tenant_id: $tenant_id, paying_only: false, limit: 200) {
+          subscriptions {
+            ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
+            due_amount open_invoice_count last_paid_at
+            transactions {
+              id provider flow status amount currency verified_amount
+              provider_payment_id error_message created_at completed_at
+              invoice_id fulfillment_status
+            }
+          }
+        }
+      }`,
+      { tenant_id: tid }
+    );
+    const rows = (response.data?.listTenantSubscribers?.subscriptions ?? []) as ProjectTenantSubscription[];
+    return rows.find((r) => r.id === sid) ?? null;
   }
 
   async getProjectPlans(): Promise<ProjectPlan[]> {

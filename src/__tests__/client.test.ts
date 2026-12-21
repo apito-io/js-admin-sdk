@@ -329,6 +329,74 @@ describe('ApitoClient', () => {
       spy.mockRestore();
     });
 
+    it('createTenantSubscription passes trial, grace and replace', async () => {
+      const client = new ApitoClient({ baseURL: BaseURL, apiKey: 'apt_test' });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { createTenantSubscription: { id: 'sub_2', status: 'trialing' } },
+      } as any);
+      const row = await client.createTenantSubscription({
+        tenantId: 't1',
+        planTier: 'ultra',
+        trialDays: 30,
+        graceDays: 5,
+        autoRenew: true,
+        autoRenewInvoiceStatus: 'issued',
+        replace: true,
+      });
+      expect(row.status).toBe('trialing');
+      expect(spy.mock.calls[0][1]).toMatchObject({
+        trial_days: 30,
+        grace_days: 5,
+        auto_renew: true,
+        auto_renew_invoice_status: 'issued',
+        replace: true,
+      });
+      expect(String(spy.mock.calls[0][0])).toContain('trial_ends_at');
+      spy.mockRestore();
+    });
+
+    it('updateTenantSubscription resets grace with null', async () => {
+      const client = new ApitoClient({ baseURL: BaseURL, apiKey: 'apt_test' });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { updateTenantSubscription: { id: 'sub_1', effective_grace_days: 3 } },
+      } as any);
+      await client.updateTenantSubscription({ subscriptionId: 'sub_1', graceDays: null });
+      expect(spy.mock.calls[0][1]).toMatchObject({ grace_days: -1 });
+      spy.mockRestore();
+    });
+
+    it('voidTenantInvoice sends the note', async () => {
+      const client = new ApitoClient({ baseURL: BaseURL, apiKey: 'apt_test' });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: { voidTenantInvoice: { id: 'inv_1', status: 'void' } },
+      } as any);
+      const inv = await client.voidTenantInvoice('inv_1', 'trial month');
+      expect(inv.status).toBe('void');
+      expect(spy.mock.calls[0][1]).toEqual({ invoice_id: 'inv_1', note: 'trial month' });
+      await expect(client.voidTenantInvoice('')).rejects.toThrow('invoiceId is required');
+      spy.mockRestore();
+    });
+
+    it('getTenantSubscriptionDetail picks the row and its transactions', async () => {
+      const client = new ApitoClient({ baseURL: BaseURL, apiKey: 'apt_test' });
+      const spy = jest.spyOn(client, 'executeGraphQL').mockResolvedValue({
+        data: {
+          listTenantSubscribers: {
+            subscriptions: [
+              { id: 'old', status: 'ended' },
+              { id: 'sub_1', status: 'active', due_amount: 1999, transactions: [{ id: 'tx1' }] },
+            ],
+          },
+        },
+      } as any);
+      const row = await client.getTenantSubscriptionDetail('t1', 'sub_1');
+      expect(row?.due_amount).toBe(1999);
+      expect(row?.transactions?.[0].id).toBe('tx1');
+      expect(String(spy.mock.calls[0][0])).toContain('paying_only: false');
+      expect(await client.getTenantSubscriptionDetail('t1', 'missing')).toBeNull();
+      spy.mockRestore();
+    });
+
     it('updateTenantSubscription passes partner_id and current_period_end', async () => {
       const client = new ApitoClient({
         baseURL: BaseURL,

@@ -316,6 +316,58 @@ export interface ProjectTenantSubscription {
   manage_url?: string;
   created_at?: string;
   updated_at?: string;
+  /** End of the free trial (status `trialing`). No invoice until then. */
+  trial_ends_at?: string;
+  /** Price the first invoice after the trial uses. */
+  next_invoice_amount?: number;
+  next_invoice_currency?: string;
+  /** Days after the period end before payment is required. Null = project default. */
+  grace_days?: number | null;
+  /** grace_days, or the default (3) when unset. */
+  effective_grace_days?: number;
+  /** When this row stopped being live (status `ended`). */
+  ended_at?: string;
+  /** Subscription that replaced this one. */
+  replaced_by?: string;
+  /** Subscription this one replaced. */
+  replaces?: string;
+  /** Sum of open (draft/issued) invoices. Present on list results. */
+  due_amount?: number;
+  open_invoice_count?: number;
+  last_paid_at?: string;
+  /** Payment transactions linked to this subscription (detail query only). */
+  transactions?: SubscriptionTransaction[];
+}
+
+/** trialing | active | past_due are live; a tenant has at most one live subscription. */
+export type TenantSubscriptionStatus =
+  | 'trialing'
+  | 'active'
+  | 'past_due'
+  | 'canceled'
+  | 'expired'
+  | 'ended';
+
+export const LIVE_SUBSCRIPTION_STATUSES: readonly TenantSubscriptionStatus[] = [
+  'trialing',
+  'active',
+  'past_due',
+];
+
+export interface SubscriptionTransaction {
+  id?: string;
+  provider?: string;
+  flow?: string;
+  status?: string;
+  amount?: number;
+  currency?: string;
+  verified_amount?: number;
+  provider_payment_id?: string;
+  error_message?: string;
+  created_at?: string;
+  completed_at?: string;
+  invoice_id?: string;
+  fulfillment_status?: string;
 }
 
 export interface VerifyProjectPaymentParams {
@@ -477,6 +529,20 @@ export interface CreateTenantSubscriptionParams {
   setupAmount?: number;
   /** Approved below_minimum change request for this tenant. */
   priceApprovalId?: string;
+  /** Start a free trial of this many days (no invoice until it ends). */
+  trialDays?: number;
+  /** Start a free trial ending at this RFC3339 time (overrides trialDays). */
+  trialEndsAt?: string;
+  /** Days after the period end before payment is required (default 3, max 90). */
+  graceDays?: number;
+  autoRenew?: boolean;
+  /** draft | issued | paid | void */
+  autoRenewInvoiceStatus?: string;
+  /**
+   * End the tenant's live subscription and replace it with this one. Without it the
+   * engine refuses when the tenant already has a live subscription.
+   */
+  replace?: boolean;
 }
 
 export interface UpdateTenantSubscriptionParams {
@@ -494,6 +560,10 @@ export interface UpdateTenantSubscriptionParams {
   autoRenew?: boolean;
   /** draft | issued | paid | void */
   autoRenewInvoiceStatus?: string;
+  /** Grace days after the period end. null resets to the default (3). */
+  graceDays?: number | null;
+  /** Move the end of a running trial (status trialing only). RFC3339. */
+  trialEndsAt?: string;
 }
 
 export interface CreateTenantInvoiceParams {
