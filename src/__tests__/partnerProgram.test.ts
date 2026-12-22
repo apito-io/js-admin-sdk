@@ -96,17 +96,17 @@ describe('plugin REST', () => {
   });
 
   it('POSTs JSON with the client project, or the one given', async () => {
-    const { client, request } = pluginClient('rosna');
+    const { client, request } = pluginClient('shop_app');
     request.mockResolvedValue({ data: { lead: { id: 'l1' } } });
     await client.plugin('partner/').post('/leads', { partner_id: 'p1' });
     let cfg = request.mock.calls[0][0] as { method: string; url: string; data: unknown; headers: Record<string, string> };
     expect(cfg.url).toBe('http://localhost:5050/plugin/partner/leads');
     expect(cfg.data).toEqual({ partner_id: 'p1' });
-    expect(cfg.headers['X-Apito-Project-Id']).toBe('rosna');
-    await client.plugin('/hc-webhook-plugin', { projectId: 'protiva' }).post('endpoints');
+    expect(cfg.headers['X-Apito-Project-Id']).toBe('shop_app');
+    await client.plugin('/hc-webhook-plugin', { projectId: 'clinic_app' }).post('endpoints');
     cfg = request.mock.calls[1][0] as typeof cfg;
     expect(cfg.url).toBe('http://localhost:5050/plugin/hc-webhook-plugin/endpoints');
-    expect(cfg.headers['X-Apito-Project-Id']).toBe('protiva');
+    expect(cfg.headers['X-Apito-Project-Id']).toBe('clinic_app');
   });
 
   it("throws the plugin's message with the HTTP status", async () => {
@@ -123,7 +123,7 @@ describe('plugin REST', () => {
   });
 
   it('assignLeadCustomer is an engine call on the partner program', async () => {
-    const { client, post, request } = pluginClient('rosna');
+    const { client, post, request } = pluginClient('shop_app');
     post.mockResolvedValue({ data: { data: { assignPartnerLeadCustomer: { tenant_id: 't1', lead_id: 'l1' } } } });
     const row = await client.partnerProgram.assignLeadCustomer({ tenantId: 't1', partnerId: 'p1', leadId: 'l1', zoneCode: 'Z1' });
     expect(row.lead_id).toBe('l1');
