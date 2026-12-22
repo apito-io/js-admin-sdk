@@ -7,6 +7,7 @@
 
 // Export main client and types
 export { ApitoClient, createClient, deriveSystemAPIBaseURL } from './client';
+export type { PluginQuery, PluginRestClient } from './client';
 export type { ClientRuntime } from './types';
 export { TypedOperations } from './typed-operations';
 export { Version, getVersion } from './version';

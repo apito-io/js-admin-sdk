@@ -81,6 +81,15 @@ function deriveRestBaseURL(graphqlURL: string): string {
 }
 
 /** Engine origin without `/system/graphql` or `/secured/graphql` (project-payment REST). */
+/** Query values for a plugin route; undefined, null and '' are left out. */
+export type PluginQuery = Record<string, string | number | boolean | undefined | null>;
+
+/** A plugin's REST routes; see `ApitoClient.plugin()`. */
+export interface PluginRestClient {
+  get<T = unknown>(path: string, query?: PluginQuery): Promise<T>;
+  post<T = unknown>(path: string, body?: Record<string, unknown>): Promise<T>;
+}
+
 export function deriveSystemAPIBaseURL(graphqlURL: string): string {
   let u = graphqlURL.trim().replace(/\/$/, '');
   u = u.replace(/\/system\/graphql$/, '').replace(/\/secured\/graphql$/, '');
@@ -210,7 +219,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
 
   private partnerProgramClient?: PartnerProgramClient;
 
-  /** Partner Program v4 (commission, payouts, change requests, leads, zones, targets). */
+  /** Partner Program v4 in the engine (commission, payouts, change requests, targets). Leads and zones: `plugin('/partner')`. */
   get partnerProgram(): PartnerProgramClient {
     if (!this.partnerProgramClient) {
       this.partnerProgramClient = new PartnerProgramClient(
@@ -219,6 +228,26 @@ export class ApitoClient implements InjectedDBOperationInterface {
       );
     }
     return this.partnerProgramClient;
+  }
+
+  /**
+   * REST routes of an installed plugin, with this client's credentials and project.
+   * The engine serves a system plugin at `{origin}/plugin<route>` and a project plugin at
+   * `{origin}/plugin/<plugin id><route>`: pass that part as `prefix`, e.g.
+   * `client.plugin('/partner').get('/leads', { partner_id })` or
+   * `client.plugin('/hc-webhook-plugin').post('/endpoints', {...})`.
+   * The engine checks the route's capability. A failing call throws `ApitoError` with the
+   * HTTP status (`statusCode`) and the plugin's message; 404 means the plugin or route is missing.
+   */
+  plugin(prefix = '', options?: { projectId?: string; tenantId?: string }): PluginRestClient {
+    const base = prefix ? `/${prefix.replace(/^\/+|\/+$/g, '')}` : '';
+    const full = (path: string) => `${base}${path.startsWith('/') ? path : `/${path}`}`;
+    return {
+      get: <T = unknown>(path: string, query?: PluginQuery) =>
+        this.executePluginREST<T>('GET', full(path), { query, ...options }),
+      post: <T = unknown>(path: string, body?: Record<string, unknown>) =>
+        this.executePluginREST<T>('POST', full(path), { jsonBody: body ?? {}, ...options }),
+    };
   }
 
   private assertOperatorCredential(operation: string): void {
@@ -1611,6 +1640,40 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const response = await this.executeGraphQL(query, variables);
 
     return response.data?.debug;
+  }
+
+  /** Plugin REST (`{origin}/plugin{path}`); see `plugin()`. */
+  private async executePluginREST<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    options?: {
+      query?: PluginQuery;
+      jsonBody?: Record<string, unknown>;
+      projectId?: string;
+      tenantId?: string;
+    }
+  ): Promise<T> {
+    const base = deriveSystemAPIBaseURL(this.baseURL).replace(/\/$/, '');
+    const url = new URL(`${base}/plugin${path.startsWith('/') ? path : `/${path}`}`);
+    for (const [k, v] of Object.entries(options?.query ?? {})) {
+      if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
+    }
+    const headers: Record<string, string> = {
+      ...this.authHeaders({ projectId: options?.projectId, tenantId: options?.tenantId }),
+    };
+    if (options?.jsonBody) headers['Content-Type'] = 'application/json';
+    try {
+      const response = await this.httpClient.request({ method, url: url.toString(), headers, data: options?.jsonBody });
+      return response.data as T;
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const data = error.response?.data as { message?: unknown; error?: unknown };
+        const msg =
+          typeof data?.error === 'string' ? data.error : typeof data?.message === 'string' ? data.message : error.message;
+        throw new ApitoError(msg, 'HTTP_ERROR', error.response?.status, error.response?.data);
+      }
+      throw error;
+    }
   }
 
   private async executeProjectPayment<T>(

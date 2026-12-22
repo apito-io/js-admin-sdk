@@ -304,6 +304,20 @@ try {
 }
 ```
 
+### Plugins
+
+The SDK covers the engine. To call an installed plugin's REST routes, use `client.plugin(prefix)`. It uses the client's credentials and project, and the engine checks each route's capability.
+
+```javascript
+// System plugin: served at {origin}/plugin<route>
+const zones = await client.plugin('/partner').get('/zones', { partner_id: 'p1' });
+
+// Project plugin: served at {origin}/plugin/<plugin id><route>
+await client.plugin('/hc-webhook-plugin', { projectId: 'my_project' }).post('/endpoints', { url: 'https://example.com/hook' });
+```
+
+A failing call throws `ApitoError` with the plugin's message and `statusCode` (404 when the plugin or route is missing). Typed wrappers for one plugin's routes belong with the plugin or your app, not in this SDK.
+
 ### Environment Variables
 
 You can configure the client using environment variables:

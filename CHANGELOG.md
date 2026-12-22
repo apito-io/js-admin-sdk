@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.0 — 2026-12-22
+
+The SDK talks to the engine. Plugins are reached through one generic call, and typed clients for a plugin's routes belong with the app or the plugin, not here.
+
+- **New `client.plugin(prefix, { projectId?, tenantId? })`:** `get(path, query)` and `post(path, body)` on an installed plugin's REST routes, with the client's credentials and project. A system plugin is served at `{origin}/plugin<route>`, a project plugin at `{origin}/plugin/<plugin id><route>`. Failures throw `ApitoError` with the plugin's message and `statusCode` (needs an engine that passes plugin error codes through, 2026-12-22+; older engines answer 500). Types `PluginRestClient`, `PluginQuery`.
+- **Breaking: leads and zones left `partnerProgram`.** They moved out of the engine into the `hc-partner-plugin` system plugin, and its engine mutations are gone. `leads`, `registerLead`, `updateLead`, `zones`, `setZone` and `deleteZone` are removed, along with the types `PartnerCustomerLead` and `PartnerZone`. Call the plugin with `client.plugin('/partner')` (routes in its README).
+- **New `partnerProgram.assignLeadCustomer({ tenantId, partnerId, leadId, zoneCode })`:** engine `assignPartnerLeadCustomer`. It records that a customer came from a partner's lead; the plugin then converts the lead.
+- **Breaking:** `PartnerDashboard` no longer has `active_leads`, `converted_leads` or `zones`. `PartnerProgramConfig.lead_lock_days`, `lead_demo_extension_days` and `targets.reserved_zone_months` are optional and deprecated (now plugin settings).
+- Dev: jest 30.5 (jest-runtime 30.4.2 shipped with a jest-mock it could not use).
+
 ## 3.16.0 — 2026-12-21
 
 - **Needs engine v2.8.0 or newer.** Subscription results now ask for `trial_ends_at`, `next_invoice_amount`, `next_invoice_currency`, `grace_days`, `effective_grace_days`, `ended_at`, `replaced_by`, `replaces`. Older engines reject those fields.

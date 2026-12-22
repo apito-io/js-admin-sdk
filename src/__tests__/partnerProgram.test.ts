@@ -70,6 +70,70 @@ describe('partner program', () => {
   });
 });
 
+describe('plugin REST', () => {
+  function pluginClient(projectId?: string) {
+    const client = new ApitoClient({
+      baseURL: 'http://localhost:5050/system/graphql',
+      apiKey: 'apt_test',
+      projectId,
+    });
+    const http = (client as unknown as { httpClient: { request: jest.Mock; post: jest.Mock } }).httpClient;
+    const request = jest.spyOn(http, 'request');
+    const post = jest.spyOn(http, 'post');
+    return { client, request, post };
+  }
+
+  it('GETs a system plugin route with query values, leaving empty ones out', async () => {
+    const { client, request } = pluginClient();
+    request.mockResolvedValue({ data: { items: [{ id: 'l1' }], total: 1 } });
+    const page = await client.plugin('/partner').get('/leads', { partner_id: 'p1', status: undefined, limit: 20, zone_code: '' });
+    expect(page).toEqual({ items: [{ id: 'l1' }], total: 1 });
+    const cfg = request.mock.calls[0][0] as { method: string; url: string; headers: Record<string, string> };
+    expect(cfg.method).toBe('GET');
+    expect(cfg.url).toBe('http://localhost:5050/plugin/partner/leads?partner_id=p1&limit=20');
+    expect(cfg.headers.Authorization).toBe('Bearer apt_test');
+    expect(cfg.headers['X-Apito-Project-Id']).toBeUndefined();
+  });
+
+  it('POSTs JSON with the client project, or the one given', async () => {
+    const { client, request } = pluginClient('rosna');
+    request.mockResolvedValue({ data: { lead: { id: 'l1' } } });
+    await client.plugin('partner/').post('/leads', { partner_id: 'p1' });
+    let cfg = request.mock.calls[0][0] as { method: string; url: string; data: unknown; headers: Record<string, string> };
+    expect(cfg.url).toBe('http://localhost:5050/plugin/partner/leads');
+    expect(cfg.data).toEqual({ partner_id: 'p1' });
+    expect(cfg.headers['X-Apito-Project-Id']).toBe('rosna');
+    await client.plugin('/hc-webhook-plugin', { projectId: 'protiva' }).post('endpoints');
+    cfg = request.mock.calls[1][0] as typeof cfg;
+    expect(cfg.url).toBe('http://localhost:5050/plugin/hc-webhook-plugin/endpoints');
+    expect(cfg.headers['X-Apito-Project-Id']).toBe('protiva');
+  });
+
+  it("throws the plugin's message with the HTTP status", async () => {
+    const { client, request } = pluginClient();
+    const err = Object.assign(new Error('Request failed'), {
+      isAxiosError: true,
+      response: { status: 400, data: { error: 'zone Z1 is reserved by another partner', code: 400 } },
+    });
+    request.mockRejectedValue(err);
+    await expect(client.plugin('/partner').post('/zones', { zone_code: 'Z1' })).rejects.toMatchObject({
+      message: 'zone Z1 is reserved by another partner',
+      statusCode: 400,
+    });
+  });
+
+  it('assignLeadCustomer is an engine call on the partner program', async () => {
+    const { client, post, request } = pluginClient('rosna');
+    post.mockResolvedValue({ data: { data: { assignPartnerLeadCustomer: { tenant_id: 't1', lead_id: 'l1' } } } });
+    const row = await client.partnerProgram.assignLeadCustomer({ tenantId: 't1', partnerId: 'p1', leadId: 'l1', zoneCode: 'Z1' });
+    expect(row.lead_id).toBe('l1');
+    const gql = post.mock.calls[0][1] as { query: string; variables: Record<string, unknown> };
+    expect(gql.query).toContain('assignPartnerLeadCustomer');
+    expect(gql.variables).toEqual({ tenant_id: 't1', partner_id: 'p1', lead_id: 'l1', zone_code: 'Z1' });
+    expect(request).not.toHaveBeenCalled();
+  });
+});
+
 describe('tenant billing filters', () => {
   it('sends partner and charge-kind filters to listTenantInvoices', async () => {
     const { client, post } = operatorClient();
