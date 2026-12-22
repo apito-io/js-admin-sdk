@@ -38,7 +38,8 @@ export interface PartnerTargetConfig {
   quarterly_new_min: number;
   active_floor: number;
   improvement_plan_days: number;
-  reserved_zone_months: number;
+  /** @deprecated Zones moved to hc-partner-plugin: see `leadSettings()`. */
+  reserved_zone_months?: number;
 }
 
 export interface PartnerProgramConfig {
@@ -46,6 +47,8 @@ export interface PartnerProgramConfig {
   enabled: boolean;
   /** RFC3339. Invoices paid before it earn nothing through the program. */
   effective_from?: string;
+  /** Program currency (ISO 4217) for rows that name none. Default BDT. */
+  currency?: string;
   bands: PartnerBand[];
   holdback_first_percent: number;
   clawback_full_months: number;
@@ -53,8 +56,10 @@ export interface PartnerProgramConfig {
   clawback_partial_percent: number;
   commission_base: 'gross';
   prepaid_mode: 'monthly' | 'upfront';
-  lead_lock_days: number;
-  lead_demo_extension_days: number;
+  /** @deprecated Leads moved to hc-partner-plugin: see `leadSettings()`. */
+  lead_lock_days?: number;
+  /** @deprecated Leads moved to hc-partner-plugin: see `leadSettings()`. */
+  lead_demo_extension_days?: number;
   targets: PartnerTargetConfig;
   product_rules: PartnerProductRule[];
   updated_at?: string;
@@ -160,34 +165,6 @@ export interface SubscriptionChangeRequest {
   created_at?: string;
 }
 
-export interface PartnerCustomerLead {
-  id: string;
-  project_id: string;
-  partner_id: string;
-  business_name: string;
-  owner_name?: string;
-  owner_phone: string;
-  zone_code?: string;
-  /** registered | demo_logged | converted | expired | rejected */
-  status: string;
-  registered_at: string;
-  lock_expires_at?: string;
-  demo_logged_at?: string;
-  converted_tenant_id?: string;
-  notes?: string;
-}
-
-export interface PartnerZone {
-  zone_code: string;
-  zone_name?: string;
-  partner_id?: string;
-  /** reserved | exclusive | open */
-  status: string;
-  reserved_until?: string;
-  exclusive_since?: string;
-  notes?: string;
-}
-
 export interface PartnerTargetReview {
   id: string;
   partner_id: string;
@@ -258,9 +235,6 @@ export interface PartnerDashboard {
     cancels: number;
     below_minimum: number;
   };
-  active_leads: number;
-  converted_leads: number;
-  zones: PartnerZone[] | null;
   pending_reviews: PartnerTargetReview[] | null;
   missing_rule_warnings?: string[];
   /** Monthly commission percent now: the partner's own % (rate_source "partner") or their band ("band"). */
@@ -648,53 +622,23 @@ export class PartnerProgramClient {
     return this.call('mutation', 'decideSubscriptionChange', { id: params.id, approve: params.approve, note: params.note, actor: params.actor }, { required: ['id', 'approve'] });
   }
 
-  // ── Leads, zones, target reviews ──────────────────────
+  // ── Leads (engine side) and target reviews ───────────
+  //
+  // Leads and zones themselves live in the hc-partner-plugin system plugin. Call it with
+  // `client.plugin('/partner')`; see the plugin's README for its routes.
 
-  leads(params: { partnerId?: string; projectId?: string; status?: string; ownerPhone?: string; zoneCode?: string; limit?: number; offset?: number } = {}): Promise<Page<PartnerCustomerLead>> {
-    return this.page('listPartnerCustomerLeads', {
-      partner_id: params.partnerId,
-      project_id: params.projectId,
-      status: params.status,
-      owner_phone: params.ownerPhone,
-      zone_code: params.zoneCode,
-      limit: params.limit,
-      offset: params.offset,
-    });
-  }
-
-  registerLead(params: { partnerId: string; businessName: string; ownerPhone: string; ownerName?: string; zoneCode?: string; notes?: string; actor?: string }): Promise<PartnerCustomerLead> {
-    return this.call('mutation', 'registerPartnerLead', {
-      partner_id: params.partnerId,
-      business_name: params.businessName,
-      owner_phone: params.ownerPhone,
-      owner_name: params.ownerName,
-      zone_code: params.zoneCode,
-      notes: params.notes,
-      actor: params.actor,
-    }, { required: ['partner_id', 'business_name', 'owner_phone'] });
-  }
-
-  updateLead(params: { id: string; action: 'log_demo' | 'convert' | 'reject'; tenantId?: string; note?: string }): Promise<PartnerCustomerLead> {
-    return this.call('mutation', 'updatePartnerLead', { id: params.id, action: params.action, tenant_id: params.tenantId, note: params.note }, { required: ['id', 'action'] });
-  }
-
-  zones(partnerId?: string): Promise<PartnerZone[]> {
-    return this.call<PartnerZone[] | null>('query', 'listPartnerZones', { partner_id: partnerId }).then((r) => r ?? []);
-  }
-
-  setZone(params: { zoneCode: string; status: 'reserved' | 'exclusive' | 'open'; partnerId?: string; zoneName?: string; reservedUntil?: string; notes?: string }): Promise<PartnerZone> {
-    return this.call('mutation', 'setPartnerZone', {
-      zone_code: params.zoneCode,
-      status: params.status,
-      partner_id: params.partnerId,
-      zone_name: params.zoneName,
-      reserved_until: params.reservedUntil,
-      notes: params.notes,
-    }, { required: ['zone_code', 'status'] });
-  }
-
-  deleteZone(zoneCode: string): Promise<boolean> {
-    return this.call('mutation', 'deletePartnerZone', { zone_code: zoneCode }, { required: ['zone_code'] });
+  /**
+   * Record that a customer (tenant of this client's project) came from a partner's lead.
+   * The engine sets the customer's partner (an existing partner is kept) and lead, then
+   * publishes partner.customer_assigned with lead_id; hc-partner-plugin converts the lead.
+   */
+  assignLeadCustomer(params: { tenantId: string; partnerId: string; leadId: string; zoneCode?: string }): Promise<PartnerTenantProgram> {
+    return this.call(
+      'mutation',
+      'assignPartnerLeadCustomer',
+      { tenant_id: params.tenantId, partner_id: params.partnerId, lead_id: params.leadId, zone_code: params.zoneCode },
+      { required: ['tenant_id', 'partner_id', 'lead_id'] }
+    );
   }
 
   targetReviews(params: { partnerId?: string; status?: 'pending' | 'decided' } = {}): Promise<PartnerTargetReview[]> {
