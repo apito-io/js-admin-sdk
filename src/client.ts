@@ -1751,7 +1751,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     billing_contact_user_id external_subscription_id product_id
     current_period_start current_period_end billing_interval_months cancel_at
     auto_renew auto_renew_invoice_status payment_required
-    custom_monthly_amount custom_currency price_approval_id plugin_fields
+    custom_monthly_amount custom_currency price_approval_id billing_purpose plugin_fields
     created_by notes partner_id manage_url created_at updated_at
     trial_ends_at next_invoice_amount next_invoice_currency
     grace_days effective_grace_days ended_at replaced_by replaces
@@ -1796,6 +1796,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $custom_monthly_amount: Float
         $setup_amount: Float
         $price_approval_id: String
+        $price_override_reason: String
         $trial_days: Int
         $trial_ends_at: String
         $grace_days: Int
@@ -1818,6 +1819,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
           custom_monthly_amount: $custom_monthly_amount
           setup_amount: $setup_amount
           price_approval_id: $price_approval_id
+          price_override_reason: $price_override_reason
           trial_days: $trial_days
           trial_ends_at: $trial_ends_at
           grace_days: $grace_days
@@ -1856,6 +1858,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params.setupAmount !== undefined) variables.setup_amount = params.setupAmount;
     const approval = (params.priceApprovalId ?? '').trim();
     if (approval) variables.price_approval_id = approval;
+    const createOverride = (params.priceOverrideReason ?? '').trim();
+    if (createOverride) variables.price_override_reason = createOverride;
     if (params.trialDays !== undefined) variables.trial_days = params.trialDays;
     const trialEndsAt = (params.trialEndsAt ?? '').trim();
     if (trialEndsAt) variables.trial_ends_at = trialEndsAt;
@@ -1900,6 +1904,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $trial_ends_at: String
         $custom_monthly_amount: Float
         $custom_currency: String
+        $price_override_reason: String
         $plugin_fields: JSON
       ) {
         updateTenantSubscription(
@@ -1917,6 +1922,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
           trial_ends_at: $trial_ends_at
           custom_monthly_amount: $custom_monthly_amount
           custom_currency: $custom_currency
+          price_override_reason: $price_override_reason
           plugin_fields: $plugin_fields
         ) {
           ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
@@ -1958,6 +1964,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
       variables.custom_currency = params.customCurrency.trim();
     }
     if (params.pluginFields !== undefined) variables.plugin_fields = params.pluginFields;
+    const updateOverride = (params.priceOverrideReason ?? '').trim();
+    if (updateOverride) variables.price_override_reason = updateOverride;
     const response = await this.executeGraphQL(query, variables);
     const row = response.data?.updateTenantSubscription as
       ProjectTenantSubscription | undefined;
@@ -2092,8 +2100,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
   ): Promise<ListTenantSubscribersResponse> {
     this.assertOperatorCredential('listTenantSubscribers');
     const query = `
-      query ListTenantSubscribers($paying_only: Boolean, $partner_id: String, $tenant_id: String, $status: String, $plugin_field: PluginFieldFilter, $limit: Int, $offset: Int) {
-        listTenantSubscribers(paying_only: $paying_only, partner_id: $partner_id, tenant_id: $tenant_id, status: $status, plugin_field: $plugin_field, limit: $limit, offset: $offset) {
+      query ListTenantSubscribers($paying_only: Boolean, $partner_id: String, $tenant_id: String, $status: String, $billing_purpose: String, $plugin_field: PluginFieldFilter, $limit: Int, $offset: Int) {
+        listTenantSubscribers(paying_only: $paying_only, partner_id: $partner_id, tenant_id: $tenant_id, status: $status, billing_purpose: $billing_purpose, plugin_field: $plugin_field, limit: $limit, offset: $offset) {
           total
           subscriptions {
             ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
@@ -2107,6 +2115,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
       ['partner_id', params?.partnerId],
       ['tenant_id', params?.tenantId],
       ['status', params?.status],
+      ['billing_purpose', params?.billingPurpose],
     ] as const) {
       const v = (value ?? '').trim();
       if (v) variables[key] = v;

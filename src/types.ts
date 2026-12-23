@@ -346,6 +346,8 @@ export interface ProjectTenantSubscription {
   plugin_fields?: PluginFieldValues | null;
   /** Approved below-minimum request this price used. */
   price_approval_id?: string;
+  /** revenue, demo, comp or test. Demo, comp and test bill nothing. */
+  billing_purpose?: SubscriptionBillingPurpose;
   manage_url?: string;
   created_at?: string;
   updated_at?: string;
@@ -548,7 +550,12 @@ export interface CreateTenantSubscriptionParams {
   issueInvoice?: boolean;
   amount?: number;
   currency?: string;
-  billingPurpose?: string;
+  /**
+   * revenue (default): a paying customer. demo: a demo account for a set period. comp: free on
+   * purpose. test: our own test account. Demo, comp and test bill 0 on every invoice and renewal,
+   * so leave amount, customMonthlyAmount and setupAmount empty for them.
+   */
+  billingPurpose?: SubscriptionBillingPurpose;
   /** Workspace partner id. Empty uses tenant.partner_id or Direct. */
   partnerId?: string;
   /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. Omit for monthly. */
@@ -562,6 +569,11 @@ export interface CreateTenantSubscriptionParams {
   setupAmount?: number;
   /** Approved below_minimum change request for this tenant. */
   priceApprovalId?: string;
+  /**
+   * Go past the partner price rule (below the product minimum, or the plan price for a partner
+   * customer). Recorded as an approved request with this reason.
+   */
+  priceOverrideReason?: string;
   /** Start a free trial of this many days (no invoice until it ends). */
   trialDays?: number;
   /** Start a free trial ending at this RFC3339 time (overrides trialDays). */
@@ -605,6 +617,8 @@ export interface UpdateTenantSubscriptionParams {
   /** Monthly price that replaces the plan price from the next invoice (0 = plan price). */
   customMonthlyAmount?: number;
   customCurrency?: string;
+  /** Change a locked partner deal's plan or price directly; recorded as an approved request. */
+  priceOverrideReason?: string;
   /** Plugin field changes (null removes a key). */
   pluginFields?: PluginFieldChanges;
 }
@@ -623,8 +637,14 @@ export interface CreateTenantInvoiceParams {
   monthsCovered?: number;
 }
 
+/** A subscription's billing purpose. Demo, comp and test bill nothing and are not income. */
+export type SubscriptionBillingPurpose = 'revenue' | 'demo' | 'comp' | 'test';
+
 export interface ListTenantSubscribersParams {
+  /** Active revenue subscriptions on a paid plan (default true). */
   payingOnly?: boolean;
+  /** Only this purpose. */
+  billingPurpose?: SubscriptionBillingPurpose;
   partnerId?: string;
   /** Only subscriptions with this plugin field. */
   pluginField?: PluginFieldFilter;
