@@ -145,18 +145,18 @@ describe('tenant billing filters', () => {
     expect(body.query).toContain('tenant_name plan_tier plan_name');
   });
 
-  it('sends the agreed price and setup fee when subscribing', async () => {
+  it('sends the custom price and setup fee when subscribing', async () => {
     const { client, post } = operatorClient();
     post.mockResolvedValue({ data: { data: { createTenantSubscription: { id: 's1' } } } });
     await client.createTenantSubscription({
       tenantId: 't1',
       planTier: 'basic',
-      agreedMonthlyAmount: 800,
+      customMonthlyAmount: 800,
       setupAmount: 3000,
       billingIntervalMonths: 3,
     });
     const body = post.mock.calls[0][1] as { variables: Record<string, unknown> };
-    expect(body.variables).toMatchObject({ agreed_monthly_amount: 800, setup_amount: 3000, billing_interval_months: 3 });
+    expect(body.variables).toMatchObject({ custom_monthly_amount: 800, setup_amount: 3000, billing_interval_months: 3 });
   });
 
   it('sends auto-renew settings on update', async () => {

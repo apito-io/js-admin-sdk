@@ -199,6 +199,26 @@ export interface DeleteFilesResponse {
   message?: string;
 }
 
+/**
+ * Values plugins keep on a tenant or subscription: plugin id → field key → value.
+ * Installed plugins declare the fields (manifest `contributions.record_fields`).
+ */
+export type PluginFieldValues = Record<string, Record<string, unknown>>;
+
+/**
+ * Change to plugin fields: plugin id → field key → value. A `null` value removes the key;
+ * keys you leave out keep their value.
+ */
+export type PluginFieldChanges = Record<string, Record<string, unknown | null>>;
+
+/** List filter on one plugin field. Without `value`: rows that have the field. */
+export interface PluginFieldFilter {
+  plugin: string;
+  key: string;
+  /** Compared as text (a number field matches its decimal form). */
+  value?: string;
+}
+
 /** One SaaS catalog tenant row from searchTenantsByDomain or searchTenants. */
 export interface TenantCatalogSearchRow {
   id: string;
@@ -216,6 +236,8 @@ export interface TenantCatalogSearchRow {
   partner_id?: string;
   suspended_at?: string | null;
   suspension_reason?: string | null;
+  /** Plugin fields (searchTenants, createTenant, updateTenant). */
+  plugin_fields?: PluginFieldValues | null;
   icon?: string;
   data?: string;
   created_at?: string;
@@ -247,6 +269,11 @@ export interface TenantCatalogPartnerOptions {
   includePartner?: boolean;
 }
 
+export interface SearchTenantsOptions extends TenantCatalogPartnerOptions {
+  /** Only tenants with this plugin field. */
+  pluginField?: PluginFieldFilter;
+}
+
 export interface GetTenantsResponse {
   tenants: TenantCatalogListItem[];
 }
@@ -259,6 +286,8 @@ export interface CreateTenantParams {
   planTier?: string;
   /** Workspace partner id. Empty defaults to Direct. Console admin only. */
   partnerId?: string;
+  /** Plugin fields for the new tenant. */
+  pluginFields?: PluginFieldValues;
 }
 
 export interface UpdateTenantParams {
@@ -269,6 +298,8 @@ export interface UpdateTenantParams {
   partnerId?: string;
   /** Operator amount off the catalog price of plan_tier. Must be >= 0. */
   subscriptionDiscount?: number;
+  /** Plugin field changes (null removes a key). */
+  pluginFields?: PluginFieldChanges;
   /**
    * @deprecated Engine rejects `plan_tier` on `updateTenant` (ledger-driven entitlement).
    * Passing this throws client-side; use createTenantSubscription / cancel / Play verify.
@@ -308,9 +339,11 @@ export interface ProjectTenantSubscription {
   /** draft | issued | paid | void — status of the invoice auto-renew writes. */
   auto_renew_invoice_status?: string;
   payment_required?: boolean;
-  /** Partner deal monthly price (Partner Program v4). Locks plan and price. */
-  agreed_monthly_amount?: number;
-  agreed_currency?: string;
+  /** Monthly price that replaces the plan price (0 or absent = plan price). */
+  custom_monthly_amount?: number;
+  custom_currency?: string;
+  /** Plugin fields. */
+  plugin_fields?: PluginFieldValues | null;
   /** Approved below-minimum request this price used. */
   price_approval_id?: string;
   manage_url?: string;
@@ -521,10 +554,10 @@ export interface CreateTenantSubscriptionParams {
   /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. Omit for monthly. */
   billingIntervalMonths?: number;
   /**
-   * Partner deal monthly price (Partner Program v4). Required for partner deals in program products.
-   * The invoice is agreedMonthlyAmount × billingIntervalMonths; plan and price then lock.
+   * Monthly price that replaces the plan price. Every invoice and renewal bills
+   * customMonthlyAmount × billingIntervalMonths. Partner deals need it.
    */
-  agreedMonthlyAmount?: number;
+  customMonthlyAmount?: number;
   /** Issues a separate setup invoice. */
   setupAmount?: number;
   /** Approved below_minimum change request for this tenant. */
@@ -543,6 +576,11 @@ export interface CreateTenantSubscriptionParams {
    * engine refuses when the tenant already has a live subscription.
    */
   replace?: boolean;
+  /**
+   * Plugin fields for the new subscription. A replacement inherits the replaced
+   * subscription's fields; these change them key by key (null removes a key).
+   */
+  pluginFields?: PluginFieldChanges;
 }
 
 export interface UpdateTenantSubscriptionParams {
@@ -564,6 +602,11 @@ export interface UpdateTenantSubscriptionParams {
   graceDays?: number | null;
   /** Move the end of a running trial (status trialing only). RFC3339. */
   trialEndsAt?: string;
+  /** Monthly price that replaces the plan price from the next invoice (0 = plan price). */
+  customMonthlyAmount?: number;
+  customCurrency?: string;
+  /** Plugin field changes (null removes a key). */
+  pluginFields?: PluginFieldChanges;
 }
 
 export interface CreateTenantInvoiceParams {
@@ -583,6 +626,8 @@ export interface CreateTenantInvoiceParams {
 export interface ListTenantSubscribersParams {
   payingOnly?: boolean;
   partnerId?: string;
+  /** Only subscriptions with this plugin field. */
+  pluginField?: PluginFieldFilter;
   tenantId?: string;
   status?: string;
   /** Max 200. */
@@ -597,6 +642,8 @@ export interface ListTenantInvoicesParams {
   planTier?: string;
   includeAdjustments?: boolean;
   partnerId?: string;
+  /** Only invoices whose subscription has this plugin field. */
+  pluginField?: PluginFieldFilter;
   /** draft | issued | paid | void */
   status?: string;
   /** subscription | setup */
@@ -759,7 +806,7 @@ export interface InjectedDBOperationInterface {
     offset?: number,
     q?: string,
     status?: string,
-    options?: TenantCatalogPartnerOptions
+    options?: SearchTenantsOptions
   ): Promise<SearchTenantsResponse>;
   getTenant(
     projectId: string,

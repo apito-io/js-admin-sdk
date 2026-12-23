@@ -18,6 +18,8 @@ import {
   TenantCatalogSearchRow,
   TenantCatalogListItem,
   TenantCatalogPartnerOptions,
+  SearchTenantsOptions,
+  PluginFieldFilter,
   GetTenantsResponse,
   SearchTenantsResponse,
   ProjectPlan,
@@ -66,6 +68,17 @@ import {
 import { MY_EFFECTIVE_PERMISSIONS_QUERY } from './access/permissions.types';
 import { PartnerProgramClient } from './partnerProgram';
 import type { EffectivePermissionsSnapshot } from './access/permissions.types';
+
+/** GraphQL `PluginFieldFilter` input, or undefined when the filter is empty. */
+function pluginFieldVariable(
+  f: PluginFieldFilter | undefined
+): { plugin: string; key: string; value?: string } | undefined {
+  const plugin = (f?.plugin ?? '').trim();
+  const key = (f?.key ?? '').trim();
+  if (!plugin || !key) return undefined;
+  const value = (f?.value ?? '').trim();
+  return value ? { plugin, key, value } : { plugin, key };
+}
 
 function deriveRestBaseURL(graphqlURL: string): string {
   const u = graphqlURL.trim().replace(/\/$/, '');
@@ -717,13 +730,13 @@ export class ApitoClient implements InjectedDBOperationInterface {
     offset?: number,
     q?: string,
     status?: string,
-    options?: TenantCatalogPartnerOptions
+    options?: SearchTenantsOptions
   ): Promise<SearchTenantsResponse> {
     this.assertOperatorCredential('searchTenants');
     const includePartner = Boolean(options?.includePartner);
     const query = `
-      query SearchTenants($project_id: String!, $limit: Int, $offset: Int, $q: String, $status: String) {
-        searchTenants(project_id: $project_id, limit: $limit, offset: $offset, q: $q, status: $status) {
+      query SearchTenants($project_id: String!, $limit: Int, $offset: Int, $q: String, $status: String, $plugin_field: PluginFieldFilter) {
+        searchTenants(project_id: $project_id, limit: $limit, offset: $offset, q: $q, status: $status, plugin_field: $plugin_field) {
           count
           tenants {
             id
@@ -735,6 +748,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
             ${includePartner ? 'partner_id' : ''}
             suspended_at
             suspension_reason
+            plugin_fields
             icon
             data
             created_at
@@ -743,6 +757,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
       }
     `;
     const variables: Record<string, any> = { project_id: projectId };
+    const pluginField = pluginFieldVariable(options?.pluginField);
+    if (pluginField) variables.plugin_field = pluginField;
     if (limit !== undefined) variables.limit = limit;
     if (offset !== undefined) variables.offset = offset;
     const needle = (q ?? '').trim();
@@ -837,26 +853,28 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const includePartner = Boolean(partnerId);
     const query = includePartner
       ? `
-      mutation CreateTenant($name: String!, $data: String, $domain: String, $plan_tier: String, $partner_id: String) {
-        createTenant(name: $name, data: $data, domain: $domain, plan_tier: $plan_tier, partner_id: $partner_id) {
+      mutation CreateTenant($name: String!, $data: String, $domain: String, $plan_tier: String, $partner_id: String, $plugin_fields: JSON) {
+        createTenant(name: $name, data: $data, domain: $domain, plan_tier: $plan_tier, partner_id: $partner_id, plugin_fields: $plugin_fields) {
           id
           name
           status
           domain
           plan_tier
           partner_id
+          plugin_fields
           data
         }
       }
     `
       : `
-      mutation CreateTenant($name: String!, $data: String, $domain: String, $plan_tier: String) {
-        createTenant(name: $name, data: $data, domain: $domain, plan_tier: $plan_tier) {
+      mutation CreateTenant($name: String!, $data: String, $domain: String, $plan_tier: String, $plugin_fields: JSON) {
+        createTenant(name: $name, data: $data, domain: $domain, plan_tier: $plan_tier, plugin_fields: $plugin_fields) {
           id
           name
           status
           domain
           plan_tier
+          plugin_fields
           data
         }
       }
@@ -869,6 +887,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const planTier = (params.planTier ?? '').trim();
     if (planTier) variables.plan_tier = planTier;
     if (includePartner) variables.partner_id = partnerId;
+    if (params.pluginFields !== undefined) variables.plugin_fields = params.pluginFields;
     const response = await this.executeGraphQL(query, variables);
     const row = response.data?.createTenant as
       TenantCatalogSearchRow | undefined;
@@ -904,7 +923,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
       params.data === undefined &&
       params.domain === undefined &&
       params.partnerId === undefined &&
-      params.subscriptionDiscount === undefined
+      params.subscriptionDiscount === undefined &&
+      params.pluginFields === undefined
     ) {
       throw new ValidationError('at least one field must be provided');
     }
@@ -917,13 +937,14 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const partnerField = includePartner ? ', partner_id: $partner_id' : '';
     const partnerSelect = includePartner ? '\n          partner_id' : '';
     const query = `
-      mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String${partnerArg}${discountArg}) {
-        updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain${partnerField}${discountField}) {
+      mutation UpdateTenant($tenant_id: String!, $name: String, $data: String, $domain: String, $plugin_fields: JSON${partnerArg}${discountArg}) {
+        updateTenant(tenant_id: $tenant_id, name: $name, data: $data, domain: $domain, plugin_fields: $plugin_fields${partnerField}${discountField}) {
           id
           name
           status
           domain
           plan_tier${partnerSelect}${discountSelect}
+          plugin_fields
           data
         }
       }
@@ -934,6 +955,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params.domain !== undefined) variables.domain = params.domain;
     if (includePartner) variables.partner_id = params.partnerId;
     if (includeDiscount) variables.subscription_discount = params.subscriptionDiscount;
+    if (params.pluginFields !== undefined) variables.plugin_fields = params.pluginFields;
     const response = await this.executeGraphQL(query, variables);
     const row = response.data?.updateTenant as
       TenantCatalogSearchRow | undefined;
@@ -1728,7 +1750,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     billing_contact_user_id external_subscription_id product_id
     current_period_start current_period_end billing_interval_months cancel_at
     auto_renew auto_renew_invoice_status payment_required
-    agreed_monthly_amount agreed_currency price_approval_id
+    custom_monthly_amount custom_currency price_approval_id plugin_fields
     created_by notes partner_id manage_url created_at updated_at
     trial_ends_at next_invoice_amount next_invoice_currency
     grace_days effective_grace_days ended_at replaced_by replaces
@@ -1770,7 +1792,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $billing_purpose: String
         $partner_id: String
         $billing_interval_months: Int
-        $agreed_monthly_amount: Float
+        $custom_monthly_amount: Float
         $setup_amount: Float
         $price_approval_id: String
         $trial_days: Int
@@ -1779,6 +1801,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $auto_renew: Boolean
         $auto_renew_invoice_status: String
         $replace: Boolean
+        $plugin_fields: JSON
       ) {
         createTenantSubscription(
           tenant_id: $tenant_id
@@ -1791,7 +1814,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
           billing_purpose: $billing_purpose
           partner_id: $partner_id
           billing_interval_months: $billing_interval_months
-          agreed_monthly_amount: $agreed_monthly_amount
+          custom_monthly_amount: $custom_monthly_amount
           setup_amount: $setup_amount
           price_approval_id: $price_approval_id
           trial_days: $trial_days
@@ -1800,6 +1823,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
           auto_renew: $auto_renew
           auto_renew_invoice_status: $auto_renew_invoice_status
           replace: $replace
+          plugin_fields: $plugin_fields
         ) {
           ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
         }
@@ -1825,8 +1849,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params.billingIntervalMonths !== undefined) {
       variables.billing_interval_months = params.billingIntervalMonths;
     }
-    if (params.agreedMonthlyAmount !== undefined) {
-      variables.agreed_monthly_amount = params.agreedMonthlyAmount;
+    if (params.customMonthlyAmount !== undefined) {
+      variables.custom_monthly_amount = params.customMonthlyAmount;
     }
     if (params.setupAmount !== undefined) variables.setup_amount = params.setupAmount;
     const approval = (params.priceApprovalId ?? '').trim();
@@ -1839,6 +1863,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const createRenewStatus = (params.autoRenewInvoiceStatus ?? '').trim();
     if (createRenewStatus) variables.auto_renew_invoice_status = createRenewStatus;
     if (params.replace !== undefined) variables.replace = params.replace;
+    if (params.pluginFields !== undefined) variables.plugin_fields = params.pluginFields;
     const response = await this.executeGraphQL(query, variables, { tenantId });
     const row = response.data?.createTenantSubscription as
       ProjectTenantSubscription | undefined;
@@ -1872,6 +1897,9 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $auto_renew_invoice_status: String
         $grace_days: Int
         $trial_ends_at: String
+        $custom_monthly_amount: Float
+        $custom_currency: String
+        $plugin_fields: JSON
       ) {
         updateTenantSubscription(
           subscription_id: $subscription_id
@@ -1886,6 +1914,9 @@ export class ApitoClient implements InjectedDBOperationInterface {
           auto_renew_invoice_status: $auto_renew_invoice_status
           grace_days: $grace_days
           trial_ends_at: $trial_ends_at
+          custom_monthly_amount: $custom_monthly_amount
+          custom_currency: $custom_currency
+          plugin_fields: $plugin_fields
         ) {
           ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
         }
@@ -1919,6 +1950,13 @@ export class ApitoClient implements InjectedDBOperationInterface {
     }
     const updTrialEnd = (params.trialEndsAt ?? '').trim();
     if (updTrialEnd) variables.trial_ends_at = updTrialEnd;
+    if (params.customMonthlyAmount !== undefined) {
+      variables.custom_monthly_amount = params.customMonthlyAmount;
+    }
+    if (params.customCurrency !== undefined) {
+      variables.custom_currency = params.customCurrency.trim();
+    }
+    if (params.pluginFields !== undefined) variables.plugin_fields = params.pluginFields;
     const response = await this.executeGraphQL(query, variables);
     const row = response.data?.updateTenantSubscription as
       ProjectTenantSubscription | undefined;
@@ -2053,8 +2091,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
   ): Promise<ListTenantSubscribersResponse> {
     this.assertOperatorCredential('listTenantSubscribers');
     const query = `
-      query ListTenantSubscribers($paying_only: Boolean, $partner_id: String, $tenant_id: String, $status: String, $limit: Int, $offset: Int) {
-        listTenantSubscribers(paying_only: $paying_only, partner_id: $partner_id, tenant_id: $tenant_id, status: $status, limit: $limit, offset: $offset) {
+      query ListTenantSubscribers($paying_only: Boolean, $partner_id: String, $tenant_id: String, $status: String, $plugin_field: PluginFieldFilter, $limit: Int, $offset: Int) {
+        listTenantSubscribers(paying_only: $paying_only, partner_id: $partner_id, tenant_id: $tenant_id, status: $status, plugin_field: $plugin_field, limit: $limit, offset: $offset) {
           total
           subscriptions {
             ${ApitoClient.TENANT_SUBSCRIPTION_FIELDS}
@@ -2072,6 +2110,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
       const v = (value ?? '').trim();
       if (v) variables[key] = v;
     }
+    const subPluginField = pluginFieldVariable(params?.pluginField);
+    if (subPluginField) variables.plugin_field = subPluginField;
     if (params?.limit !== undefined) variables.limit = params.limit;
     if (params?.offset !== undefined) variables.offset = params.offset;
     const response = await this.executeGraphQL(query, variables);
@@ -2098,12 +2138,12 @@ export class ApitoClient implements InjectedDBOperationInterface {
       query ListTenantInvoices(
         $subscription_id: String $tenant_id: String $tenant_name: String $plan_tier: String
         $include_adjustments: Boolean $partner_id: String $status: String $charge_kind: String
-        $limit: Int $offset: Int
+        $plugin_field: PluginFieldFilter $limit: Int $offset: Int
       ) {
         listTenantInvoices(
           subscription_id: $subscription_id tenant_id: $tenant_id tenant_name: $tenant_name plan_tier: $plan_tier
           include_adjustments: $include_adjustments partner_id: $partner_id status: $status charge_kind: $charge_kind
-          limit: $limit offset: $offset
+          plugin_field: $plugin_field limit: $limit offset: $offset
         ) {
           total
           invoices {
@@ -2128,6 +2168,8 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (params?.includeAdjustments !== undefined) {
       variables.include_adjustments = params.includeAdjustments;
     }
+    const invPluginField = pluginFieldVariable(params?.pluginField);
+    if (invPluginField) variables.plugin_field = invPluginField;
     if (params?.limit !== undefined) variables.limit = params.limit;
     if (params?.offset !== undefined) variables.offset = params.offset;
     const response = await this.executeGraphQL(query, variables);
