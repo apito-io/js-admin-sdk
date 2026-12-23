@@ -4,7 +4,7 @@ function operatorClient() {
   const client = new ApitoClient({
     baseURL: 'http://localhost:5050/system/graphql',
     bearerToken: 'apt_test',
-    projectId: 'prottoy',
+    projectId: 'project_a',
   });
   const post = jest.spyOn(
     (client as unknown as { httpClient: { post: jest.Mock } }).httpClient,

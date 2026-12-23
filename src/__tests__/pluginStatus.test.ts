@@ -4,7 +4,7 @@ function operatorClient() {
   const client = new ApitoClient({
     baseURL: 'http://localhost:5050/system/graphql',
     bearerToken: 'apt_test',
-    projectId: 'rosna_v2',
+    projectId: 'project_a',
   });
   const post = jest.spyOn(
     (client as unknown as { httpClient: { post: jest.Mock } }).httpClient,
@@ -20,7 +20,7 @@ describe('getPluginStatus', () => {
     const { client, post } = operatorClient();
     const status = {
       plugin_id: 'hc-partner-plugin',
-      project_id: 'rosna_v2',
+      project_id: 'project_a',
       title: 'Partner sales tools',
       version: '0.2.0',
       installed: true,
