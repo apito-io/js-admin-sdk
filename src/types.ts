@@ -690,6 +690,20 @@ export interface ProjectPlanPrice {
   default?: boolean;
 }
 
+/** One plugin's state for a project (`getPluginStatus`). */
+export interface PluginStatus {
+  plugin_id: string;
+  project_id: string;
+  title?: string | null;
+  version?: string | null;
+  /** The engine has the plugin installed. */
+  installed: boolean;
+  /** The plugin's process is running. */
+  running: boolean;
+  /** The plugin is activated in this project. */
+  activated: boolean;
+}
+
 export interface ProjectPlan {
   id?: string;
   name?: string;

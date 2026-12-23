@@ -1,6 +1,12 @@
 # Changelog
 
-## 5.0.0 — unreleased
+## 5.1.0 — unreleased
+
+**Needs an engine with the `pluginStatus` query.**
+
+- `getPluginStatus(pluginId)`: whether a plugin is installed on the engine, running, and activated in the client's project (`PluginStatus`). Needs `plugins.read`. Apps use it to show, per project, whether a plugin works there.
+
+## 5.0.0 — 2026-12-23
 
 **Needs the engine release with plugin fields (after v2.10.0).** Older engines reject the new arguments and fields.
 

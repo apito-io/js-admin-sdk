@@ -22,6 +22,7 @@ import {
   PluginFieldFilter,
   GetTenantsResponse,
   SearchTenantsResponse,
+  PluginStatus,
   ProjectPlan,
   CreateTenantParams,
   UpdateTenantParams,
@@ -2299,6 +2300,32 @@ export class ApitoClient implements InjectedDBOperationInterface {
     const response = await this.executeGraphQL(query, {});
     const rows = response.data?.getProjectPlans as ProjectPlan[] | undefined;
     return (rows ?? []).filter((row) => Boolean(row?.id));
+  }
+
+  /**
+   * One plugin's state for this client's project: installed on the engine, its process running,
+   * and activated in the project. Use it to check that a plugin works for a project, and that
+   * this client can reach it. Needs `plugins.read`.
+   */
+  async getPluginStatus(pluginId: string): Promise<PluginStatus> {
+    this.assertOperatorCredential('getPluginStatus');
+    const id = (pluginId ?? '').trim();
+    if (!id) {
+      throw new Error('getPluginStatus: pluginId is required');
+    }
+    const response = await this.executeGraphQL(
+      `query PluginStatus($plugin_id: String!) {
+        pluginStatus(plugin_id: $plugin_id) {
+          plugin_id project_id title version installed running activated
+        }
+      }`,
+      { plugin_id: id }
+    );
+    const status = response.data?.pluginStatus as PluginStatus | undefined;
+    if (!status) {
+      throw new Error('getPluginStatus: the engine returned no status');
+    }
+    return status;
   }
 
   /** Download the Apito receipt PDF. Header comes from the workspace invoice profile. */
