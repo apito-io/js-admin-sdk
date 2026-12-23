@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.1 — 2026-12-23
+
+- `PartnerProgramConfig.lead_lock_days`, `lead_demo_extension_days` and `PartnerTargetConfig.reserved_zone_months` are removed. They were deprecated in 4.0.0, and engine v2.10.0 no longer has them (the lead rules are `hc-partner-plugin` settings, `GET`/`POST /partner/settings`). TypeScript code that still sets them must drop them; the engine ignores them either way.
+
 ## 4.0.0 — 2026-12-22
 
 The SDK talks to the engine. Plugins are reached through one generic call, and typed clients for a plugin's routes belong with the app or the plugin, not here.
