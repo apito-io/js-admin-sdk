@@ -26,7 +26,7 @@ describe('plugin fields', () => {
     });
     let body = post.mock.calls[0][1] as Body;
     expect(body.query).toContain('plugin_fields: $plugin_fields');
-    expect(body.query).toContain('custom_monthly_amount custom_currency price_approval_id plugin_fields');
+    expect(body.query).toContain('custom_monthly_amount custom_currency price_approval_id billing_purpose plugin_fields');
     expect(body.variables.plugin_fields).toEqual({ 'hc-x': { seller: 's1', old: null } });
 
     post.mockResolvedValue({ data: { data: { updateTenantSubscription: { id: 's1' } } } });

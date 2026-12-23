@@ -1,6 +1,14 @@
 # Changelog
 
-## 5.0.0 — unreleased
+## 5.1.0 — 2026-12-23
+
+**Needs an engine with the `pluginStatus` query.**
+
+- `getPluginStatus(pluginId)`: whether a plugin is installed on the engine, running, and activated in the client's project (`PluginStatus`). Needs `plugins.read`. Apps use it to show, per project, whether a plugin works there.
+- **Billing purpose on subscriptions** (`SubscriptionBillingPurpose`: `revenue` | `demo` | `comp` | `test`). `createTenantSubscription({ billingPurpose })` now sets the subscription's purpose, not only its first invoice's, and the subscription returns `billing_purpose`. Demo, comp and test bill 0 on every invoice and renewal (marked paid), are not income and earn no partner commission; they refuse a custom price, setup fee, invoice amount or free trial. `admin_adjustment` stays an invoice-only purpose. `listTenantSubscribers({ billingPurpose })` filters by it, and `payingOnly` now leaves demo, comp and test out.
+- `priceOverrideReason` on `createTenantSubscription` and `updateTenantSubscription`: a billing admin goes past the partner price rule (below the product minimum, the plan price for a partner customer, or a locked deal's plan or price). The engine records it as an approved request with the reason. The partner price rule applies only in projects where the partner program plugin is activated.
+
+## 5.0.0 — 2026-12-23
 
 **Needs the engine release with plugin fields (after v2.10.0).** Older engines reject the new arguments and fields.
 
