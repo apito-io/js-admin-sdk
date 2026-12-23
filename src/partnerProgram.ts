@@ -38,8 +38,6 @@ export interface PartnerTargetConfig {
   quarterly_new_min: number;
   active_floor: number;
   improvement_plan_days: number;
-  /** @deprecated Zones moved to hc-partner-plugin: see `leadSettings()`. */
-  reserved_zone_months?: number;
 }
 
 export interface PartnerProgramConfig {
@@ -56,10 +54,6 @@ export interface PartnerProgramConfig {
   clawback_partial_percent: number;
   commission_base: 'gross';
   prepaid_mode: 'monthly' | 'upfront';
-  /** @deprecated Leads moved to hc-partner-plugin: see `leadSettings()`. */
-  lead_lock_days?: number;
-  /** @deprecated Leads moved to hc-partner-plugin: see `leadSettings()`. */
-  lead_demo_extension_days?: number;
   targets: PartnerTargetConfig;
   product_rules: PartnerProductRule[];
   updated_at?: string;
