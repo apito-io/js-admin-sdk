@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.0.0 — unreleased
+
+**Needs the engine release with plugin fields (after v2.10.0).** Older engines reject the new arguments and fields.
+
+- **Breaking: the agreed price is now the custom price.** `CreateTenantSubscriptionParams.agreedMonthlyAmount` → `customMonthlyAmount`; `ProjectTenantSubscription.agreed_monthly_amount` / `agreed_currency` → `custom_monthly_amount` / `custom_currency`. It is any subscription's monthly price that replaces the plan price, not only a partner deal's. `partnerProgram.checkDeal` keeps its `agreedMonthlyAmount` argument (partner API).
+- `updateTenantSubscription`: `customMonthlyAmount`, `customCurrency` (from the next invoice; a locked partner deal still changes only through an approved request).
+- **Plugin fields** (values installed plugins keep on records, declared in their manifest `contributions.record_fields`): `pluginFields` on `createTenant`, `updateTenant`, `createTenantSubscription` and `updateTenantSubscription`; `plugin_fields` on tenant and subscription results. A `null` value removes a key; keys left out keep their value. A replacement subscription inherits the replaced one's fields.
+- **List filter** `pluginField: { plugin, key, value? }` on `listTenantSubscribers`, `listTenantInvoices` (by the invoice's subscription) and `searchTenants` (in the options). Without `value` it keeps rows that have the field.
+- A plugin's billing check may refuse a tenant or subscription change; the call then throws with the plugin's message.
+- Types: `PluginFieldValues`, `PluginFieldChanges`, `PluginFieldFilter`, `SearchTenantsOptions`.
+
 ## 4.0.1 — 2026-12-23
 
 - `PartnerProgramConfig.lead_lock_days`, `lead_demo_extension_days` and `PartnerTargetConfig.reserved_zone_months` are removed. They were deprecated in 4.0.0, and engine v2.10.0 no longer has them (the lead rules are `hc-partner-plugin` settings, `GET`/`POST /partner/settings`). TypeScript code that still sets them must drop them; the engine ignores them either way.
