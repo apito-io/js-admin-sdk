@@ -17,7 +17,6 @@ export {
   FILES_UPLOAD_PATH,
 } from './filesPaths';
 export * from './types';
-export * from './partnerProgram';
 // Plan / permissions helpers only — do NOT re-export casbin-enforcer here.
 // Casbin pulls Node-ish deps that break Cloudflare Workers SSR (API routes
 // then fall through to [...slug] HTML). Use `@apito-io/js-admin-sdk/access`

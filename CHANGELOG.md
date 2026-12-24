@@ -1,5 +1,16 @@
 # Changelog
 
+## 6.0.0 — 2026-12-24
+
+**Needs engine v3.0.0.** The partner program moved out of the engine into `hc-partner-plugin` 1.0.0; the engine no longer has partner queries, mutations, arguments or fields.
+
+- **Breaking: removed `client.partnerProgram`** (`PartnerProgramClient` and its types). The same operations are the plugin's REST routes: `client.plugin('/partner').get(...)` / `.post(...)` (for example `/partner/program/config`, `/partner/dashboard`, `/partner/payouts`, `/partner/program/change-requests`).
+- **Breaking: removed `searchPartners`, `createPartner`, `updatePartner`, `listPartnerProjectRates`, `upsertPartnerProjectRate`** and the types `ProPartner`, `SearchPartnersResponse`, `PartnerProjectRate`, `CreatePartnerParams`, `UpdatePartnerParams`. Use `/partner/partners/search`, `/partner/partners/create`, `/partner/partners/update`, `/partner/partners/by-email` and `/partner/rates` on the plugin.
+- **Breaking: no `partnerId` / `partner_id` anywhere.** Removed from `createTenant`, `updateTenant`, `createTenantSubscription`, `updateTenantSubscription`, `listTenantSubscribers`, `listTenantInvoices`, tenant and subscription results, and the `includePartner` option (`TenantCatalogPartnerOptions` is gone; `getTenants()` takes no options). A tenant's or subscription's partner is the plugin field `pluginFields: { 'hc-partner-plugin': { partner_id } }`; filter with `pluginField: { plugin: 'hc-partner-plugin', key: 'partner_id', value }`. An empty field means Direct.
+- **Breaking: removed `priceApprovalId` and `price_approval_id`.** The approval is the plugin field `agreed_price_approval_id`, set by the plugin.
+- `invoicePaymentLink({ invoiceId, provider, returnUrl? })` moved from `partnerProgram` to the client root (`InvoicePaymentLink` is in `types`).
+- `priceOverrideReason` is unchanged; it now goes to the billing-check plugins, which record it.
+
 ## 5.1.0 — 2026-12-23
 
 **Needs an engine with the `pluginStatus` query.**

@@ -229,11 +229,6 @@ export interface TenantCatalogSearchRow {
   plan_tier?: string;
   /** Operator amount off the catalog price of plan_tier. Default 0. */
   subscription_discount?: number;
-  /**
-   * Workspace partner id (Direct when empty). Console admin select this.
-   * Client apps (Astro, Flutter) never request it — omit `includePartner`.
-   */
-  partner_id?: string;
   suspended_at?: string | null;
   suspension_reason?: string | null;
   /** Plugin fields (searchTenants, createTenant, updateTenant). */
@@ -258,18 +253,11 @@ export interface TenantCatalogListItem {
   name: string;
   domain?: string;
   plan_tier?: string;
-  /** Console admin only. Client apps omit `includePartner`. */
-  partner_id?: string;
   icon?: string;
   data?: string;
 }
 
-/** Opt-in for catalog `partner_id`. Required for Console admin; unused by client apps. */
-export interface TenantCatalogPartnerOptions {
-  includePartner?: boolean;
-}
-
-export interface SearchTenantsOptions extends TenantCatalogPartnerOptions {
+export interface SearchTenantsOptions {
   /** Only tenants with this plugin field. */
   pluginField?: PluginFieldFilter;
 }
@@ -284,8 +272,6 @@ export interface CreateTenantParams {
   domain?: string;
   /** free | paid | paid_plus | ultra (default free on engine). */
   planTier?: string;
-  /** Workspace partner id. Empty defaults to Direct. Console admin only. */
-  partnerId?: string;
   /** Plugin fields for the new tenant. */
   pluginFields?: PluginFieldValues;
 }
@@ -294,8 +280,6 @@ export interface UpdateTenantParams {
   name?: string;
   data?: string;
   domain?: string;
-  /** Workspace partner id. Empty defaults to Direct. Console admin only. */
-  partnerId?: string;
   /** Operator amount off the catalog price of plan_tier. Must be >= 0. */
   subscriptionDiscount?: number;
   /** Plugin field changes (null removes a key). */
@@ -332,7 +316,6 @@ export interface ProjectTenantSubscription {
   cancel_at?: string;
   created_by?: string;
   notes?: string;
-  partner_id?: string;
   billing_interval_months?: number;
   /** Hourly job opens the next manual period when on. */
   auto_renew?: boolean;
@@ -344,8 +327,6 @@ export interface ProjectTenantSubscription {
   custom_currency?: string;
   /** Plugin fields. */
   plugin_fields?: PluginFieldValues | null;
-  /** Approved below-minimum request this price used. */
-  price_approval_id?: string;
   /** revenue, demo, comp or test. Demo, comp and test bill nothing. */
   billing_purpose?: SubscriptionBillingPurpose;
   manage_url?: string;
@@ -556,22 +537,18 @@ export interface CreateTenantSubscriptionParams {
    * so leave amount, customMonthlyAmount and setupAmount empty for them.
    */
   billingPurpose?: SubscriptionBillingPurpose;
-  /** Workspace partner id. Empty uses tenant.partner_id or Direct. */
-  partnerId?: string;
   /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. Omit for monthly. */
   billingIntervalMonths?: number;
   /**
    * Monthly price that replaces the plan price. Every invoice and renewal bills
-   * customMonthlyAmount × billingIntervalMonths. Partner deals need it.
+   * customMonthlyAmount × billingIntervalMonths.
    */
   customMonthlyAmount?: number;
   /** Issues a separate setup invoice. */
   setupAmount?: number;
-  /** Approved below_minimum change request for this tenant. */
-  priceApprovalId?: string;
   /**
-   * Go past the partner price rule (below the product minimum, or the plan price for a partner
-   * customer). Recorded as an approved request with this reason.
+   * Why this save may go past a billing check's price rule (e.g. a plugin's partner price rule).
+   * Passed to the checking plugins, which record it.
    */
   priceOverrideReason?: string;
   /** Start a free trial of this many days (no invoice until it ends). */
@@ -601,8 +578,6 @@ export interface UpdateTenantSubscriptionParams {
   status?: string;
   billingContactUserId?: string;
   notes?: string;
-  /** Workspace partner id. Empty resolves to Direct on the engine. */
-  partnerId?: string;
   /** RFC3339 UTC. Empty string clears the period end. */
   currentPeriodEnd?: string;
   /** Manual renewal length. Allowed: 1, 3, 4, 6, 12. */
@@ -617,7 +592,7 @@ export interface UpdateTenantSubscriptionParams {
   /** Monthly price that replaces the plan price from the next invoice (0 = plan price). */
   customMonthlyAmount?: number;
   customCurrency?: string;
-  /** Change a locked partner deal's plan or price directly; recorded as an approved request. */
+  /** Why this change may go past a billing check's price rule; passed to the checking plugins. */
   priceOverrideReason?: string;
   /** Plugin field changes (null removes a key). */
   pluginFields?: PluginFieldChanges;
@@ -645,7 +620,6 @@ export interface ListTenantSubscribersParams {
   payingOnly?: boolean;
   /** Only this purpose. */
   billingPurpose?: SubscriptionBillingPurpose;
-  partnerId?: string;
   /** Only subscriptions with this plugin field. */
   pluginField?: PluginFieldFilter;
   tenantId?: string;
@@ -661,7 +635,6 @@ export interface ListTenantInvoicesParams {
   tenantName?: string;
   planTier?: string;
   includeAdjustments?: boolean;
-  partnerId?: string;
   /** Only invoices whose subscription has this plugin field. */
   pluginField?: PluginFieldFilter;
   /** draft | issued | paid | void */
@@ -671,27 +644,6 @@ export interface ListTenantInvoicesParams {
   /** Max 200. */
   limit?: number;
   offset?: number;
-}
-
-/** Workspace-global sales partner (not per-project). */
-export interface ProPartner {
-  id?: string;
-  organization_id?: string;
-  name?: string;
-  email?: string;
-  phone?: string;
-  avatar_url?: string;
-  status?: string;
-  is_default?: boolean;
-  /** Partner share of tenant subscription revenue (0–100). Direct is always 0. */
-  commission_percent?: number;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface SearchPartnersResponse {
-  results: ProPartner[];
-  total: number;
 }
 
 export interface InvoiceProfile {
@@ -735,35 +687,6 @@ export interface ProjectPlan {
   quotas?: unknown;
   provider_products?: unknown;
   system_generated?: boolean;
-}
-
-export interface PartnerProjectRate {
-  partner_id?: string;
-  project_id?: string;
-  organization_id?: string;
-  commission_percent?: number;
-  active?: boolean;
-}
-
-export interface CreatePartnerParams {
-  /** Required. Channel partners are keyed by this Google/contact email. */
-  email: string;
-  /** Optional. Defaults to email when Google (or the caller) omits a name. */
-  name?: string;
-  phone?: string;
-  avatarUrl?: string;
-  status?: string;
-  /** Optional partner share 0–100. Defaults to 0. */
-  commissionPercent?: number;
-}
-
-export interface UpdatePartnerParams {
-  name?: string;
-  email?: string;
-  phone?: string;
-  avatarUrl?: string;
-  status?: string;
-  commissionPercent?: number;
 }
 
 export interface ClientConfig {
@@ -831,8 +754,7 @@ export interface InjectedDBOperationInterface {
   ): Promise<UsersResponse>;
   searchTenantsByDomain(
     projectId: string,
-    domain: string,
-    options?: TenantCatalogPartnerOptions
+    domain: string
   ): Promise<TenantByDomainResponse>;
   searchTenants(
     projectId: string,
@@ -845,10 +767,9 @@ export interface InjectedDBOperationInterface {
   getTenant(
     projectId: string,
     tenantId: string,
-    status?: string,
-    options?: TenantCatalogPartnerOptions
+    status?: string
   ): Promise<TenantCatalogSearchRow | null>;
-  getTenants(options?: TenantCatalogPartnerOptions): Promise<GetTenantsResponse>;
+  getTenants(): Promise<GetTenantsResponse>;
   createTenant(params: CreateTenantParams): Promise<TenantCatalogSearchRow>;
   updateTenant(tenantId: string, params: UpdateTenantParams): Promise<TenantCatalogSearchRow>;
   deleteTenant(tenantId: string): Promise<boolean>;
@@ -872,9 +793,6 @@ export interface InjectedDBOperationInterface {
     offset?: number;
   }): Promise<ListTenantInvoicesResponse>;
   getProjectPaymentProviders(): Promise<ProjectPaymentProviders>;
-  searchPartners(params?: { q?: string; limit?: number; offset?: number }): Promise<SearchPartnersResponse>;
-  createPartner(params: CreatePartnerParams): Promise<ProPartner>;
-  updatePartner(id: string, params: UpdatePartnerParams): Promise<ProPartner>;
   createUser(projectId: string, params: CreateUserParams): Promise<User>;
   updateUser(userId: string, params: UpdateUserParams): Promise<User>;
   resetUserPassword(userId: string, password: string): Promise<boolean>;
@@ -933,4 +851,16 @@ export class ValidationError extends ApitoError {
     super(message, 'VALIDATION_ERROR');
     this.name = 'ValidationError';
   }
+}
+
+/** Hosted payment link (createTenantInvoicePaymentLink). */
+export interface InvoicePaymentLink {
+  transaction_id: string;
+  /** Share this with the customer (engine review page, then the provider). */
+  checkout_url: string;
+  redirect_url?: string;
+  status: string;
+  invoice_id: string;
+  amount: number;
+  currency: string;
 }
