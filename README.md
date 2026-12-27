@@ -199,12 +199,14 @@ These calls use the admin client and system GraphQL endpoint. They mirror the Go
 | `searchTenantsByDomain(projectId, domain)` | Exact domain lookup in project scope; returns `{ tenant }` (null if no match). |
 | `searchTenants(projectId, limit?, offset?, q?, status?)` | Paginated catalog search; returns `{ tenants, count }`. Optional `q` filters name, id, domain, and data. Optional `status`: `active` (default), `deleted`, or `all`. |
 | `createUser(projectId, params)` | Create a local-password user; `params`: `{ password, role?, email?, phone?, tenantId? }`. Pro SaaS: pass **`tenantId`** so the user is created under the correct catalog tenant (omit → engine may default to first active tenant). |
-| `searchPartners({ q?, limit?, offset? })` | Workspace-global sales partners (includes default Direct). **Enterprise / super admin.** |
-| `createPartner({ email, name?, status?, commissionPercent? })` | Channel partner row. **email** required. **name** defaults to email. Optional `commissionPercent` 0–100. Engine rejects the reserved name `Direct`. |
-| `updatePartner(id, { name?, status?, email?, commissionPercent? })` | Cannot rename the default Direct partner. `commissionPercent` alone is allowed. |
-| `createTenantSubscription(params)` | Manual/cash entitlement: `{ tenantId, planTier, partnerId?, issueInvoice?, amount?, currency?, … }`. Empty `partnerId` uses tenant partner or Direct. Engine sets catalog `plan_tier`. |
-| `listTenantInvoices({ subscriptionId?, limit?, offset? })` | Project-scoped invoice history (same rows Console monetization shows). |
+| `createTenantSubscription(params)` | Manual/cash subscription: `{ tenantId, planTier, issueInvoice?, amount?, currency?, customMonthlyAmount?, billingPurpose?, billingIntervalMonths?, trialDays?, graceDays?, autoRenew?, replace?, pluginFields?, priceOverrideReason? }`. Without `replace`, a tenant with a live subscription is refused. A plugin's billing check may refuse it with its own message. The engine sets the catalog `plan_tier`. |
+| `updateTenantSubscription(params)` | `{ subscriptionId, planTier?, status?, currentPeriodEnd?, customMonthlyAmount?, customCurrency?, graceDays?, trialEndsAt?, pluginFields?, … }`. |
+| `listTenantSubscribers(params?)` / `getTenantSubscriptionDetail(tenantId, subscriptionId)` | Subscribers (filters: `tenantId`, `status`, `billingPurpose`, `pluginField`); one subscription with due amount, open invoices and its payment transactions. |
+| `listTenantInvoices({ subscriptionId?, pluginField?, limit?, offset? })` | Project-scoped invoice history (same rows Console monetization shows). |
+| `createTenantInvoice(params)` / `markInvoicePaid(id)` / `voidTenantInvoice(id, note?)` / `refundTenantInvoice(id, note?)` | Invoice lifecycle. Void draft or issued invoices; refund paid ones. |
+| `invoicePaymentLink({ invoiceId, provider, returnUrl? })` | Hosted payment link (for example EPS) for an issued invoice; paying it marks the invoice paid. |
 | `cancelTenantSubscription({ subscriptionId })` | GraphQL cancel (manual). Pass `{ projectId, tenantId }` for REST Play/Paddle cancel. |
+| `getPluginStatus(pluginId)` | Whether a plugin is installed, running and activated in the client's project (`plugins.read`). |
 | `loginUser(params)` | General: `{ projectId, password, email? or phone? }`. SaaS per-tenant DB: **`tenantId` required**. Google OAuth: **`googleOAuthState(projectId)`** then **`loginUser({ projectId, authMethod: 'google', code, state })`**. Native mobile Google: **`loginUser({ projectId, authMethod: 'google_id_token', idToken })`**. Native mobile Facebook: **`loginUser({ projectId, authMethod: 'facebook_access_token', accessToken })`**. Google/Facebook login may link a verified email to an existing user instead of creating a duplicate. |
 | `googleOAuthState(projectId)` | Returns **`{ state }`** for the Google authorize URL. |
 | `updateUser(userId, params)` | Mutate `email`, `phone`, `role`, and/or **`tenantId`** (pro SaaS scope). Engine rejects duplicate email/phone project-wide when applicable. |
@@ -316,7 +318,7 @@ const zones = await client.plugin('/partner').get('/zones', { partner_id: 'p1' }
 await client.plugin('/hc-webhook-plugin', { projectId: 'my_project' }).post('/endpoints', { url: 'https://example.com/hook' });
 ```
 
-A failing call throws `ApitoError` with the plugin's message and `statusCode` (404 when the plugin or route is missing). Typed wrappers for one plugin's routes belong with the plugin or your app, not in this SDK.
+A failing call throws `ApitoError` with the plugin's message and `statusCode` (404 when the plugin or route is missing). Typed wrappers for one plugin's routes belong with the plugin or your app, not in this SDK. The partner program is the `hc-partner-plugin` system plugin: reach its routes with `client.plugin(...)`; this SDK has no partner calls since 6.0.0.
 
 ### Environment Variables
 

@@ -326,6 +326,8 @@ export interface ProjectTenantSubscription {
   custom_monthly_amount?: number;
   custom_currency?: string;
   /** Plugin fields. */
+  /** How the price was set at creation (engine 3.4.0+). Empty on older subscriptions. */
+  price_breakdown?: SubscriptionPricing | null;
   plugin_fields?: PluginFieldValues | null;
   /** revenue, demo, comp or test. Demo, comp and test bill nothing. */
   billing_purpose?: SubscriptionBillingPurpose;
@@ -434,9 +436,31 @@ export interface ProjectTenantInvoice {
   paid_at?: string;
   created_at?: string;
   updated_at?: string;
+  /** The subscription's price breakdown this invoice was billed from (engine 3.4.0+). */
+  pricing?: SubscriptionPricing | null;
   /** List queries only. */
   tenant_name?: string;
   plan_name?: string;
+}
+
+/**
+ * How a subscription's price was set when it was created (engine 3.4.0+). Amounts are per month.
+ * The values are kept when a custom price overrides them, so an invoice can show the plan price,
+ * the discount and the override.
+ */
+export interface SubscriptionPricing {
+  currency: string;
+  plan_price: number;
+  discount: number;
+  /** plan_price − discount */
+  discounted_price: number;
+  /** Custom monthly price that replaced discounted_price (0 = none). */
+  custom_price: number;
+  /** Billed per month: custom_price when set, else discounted_price. */
+  monthly: number;
+  months: number;
+  /** monthly × months */
+  total: number;
 }
 
 export interface ProjectPaymentProviders {
@@ -544,6 +568,12 @@ export interface CreateTenantSubscriptionParams {
    * customMonthlyAmount × billingIntervalMonths.
    */
   customMonthlyAmount?: number;
+  /**
+   * Sets the tenant's monthly discount in the same save (engine 3.3.1+). Without
+   * customMonthlyAmount and amount, the first invoice is (plan price − discount) ×
+   * billingIntervalMonths. A custom monthly price wins over the discount.
+   */
+  subscriptionDiscount?: number;
   /** Issues a separate setup invoice. */
   setupAmount?: number;
   /**
