@@ -1,6 +1,6 @@
 {
   "name": "@apito-io/js-admin-sdk",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "description": "Admin JavaScript SDK for Apito GraphQL API \u2014 core, react headless, ui contracts",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -32,6 +32,12 @@
       "import": "./dist/ui.mjs",
       "require": "./dist/ui.js",
       "default": "./dist/ui.mjs"
+    },
+    "./date": {
+      "types": "./dist/date.d.ts",
+      "import": "./dist/date.mjs",
+      "require": "./dist/date.js",
+      "default": "./dist/date.mjs"
     }
   },
   "files": [

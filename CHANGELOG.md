@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.2.0 — 2026-12-27
+
+Works with any engine; with open_driver's instant date comparison (engine release after v3.4.0) every stored shape filters correctly.
+
+- **DATE field helpers** (`@apito-io/js-admin-sdk/date`, also exported from the root; no dependencies, safe on Workers), one way to read, write and filter dates in every app, no dependencies (time zones via `Intl`):
+  - `parseApitoDate(value, { timeZone })` reads every stored shape — UTC `…Z`, offset `…+06:00`, date-only, zone-less and legacy Go text (`2026-12-27 10:30:00 +0600 +0600`). Date-only and zone-less values are wall-clock times in `timeZone`.
+  - `formatApitoDate(value, { timeZone, milliseconds? })` → `2026-12-27T10:30:00+06:00`, the text to store.
+  - `apitoDayRange(from, to?, { timeZone })` → inclusive whole-day bounds `[00:00:00, 23:59:59]` in the zone, the same shape apps already send, so older engines read them exactly as before.
+  - `apitoInstantRange(start, endExclusive)`, `apitoDateWhere(field, between)`, `apitoDayKey`, `startOfApitoDay(value, { addDays })`, `apitoTimeZoneOffset`.
+
 ## 6.1.0 — 2026-12-27
 
 **Needs engine v3.4.0** (subscriptions and invoices are read with the new fields).

@@ -139,3 +139,18 @@ export type {
 
 // Default export for convenience
 export { ApitoClient as default } from './client';
+
+// DATE field values: read / write / filter the same way in every app (also at @apito-io/js-admin-sdk/date).
+export {
+  parseApitoDate,
+  formatApitoDate,
+  apitoDayKey,
+  startOfApitoDay,
+  apitoDayRange,
+  apitoInstantRange,
+  apitoDateWhere,
+  apitoTimeZoneOffset,
+  type ApitoDateInput,
+  type ApitoDateOptions,
+  type ApitoDateBetween,
+} from './date';
