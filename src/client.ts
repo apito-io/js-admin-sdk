@@ -1721,13 +1721,13 @@ export class ApitoClient implements InjectedDBOperationInterface {
     custom_monthly_amount custom_currency billing_purpose plugin_fields
     created_by notes manage_url created_at updated_at
     trial_ends_at next_invoice_amount next_invoice_currency
-    grace_days effective_grace_days ended_at replaced_by replaces
+    grace_days effective_grace_days ended_at replaced_by replaces price_breakdown
   `;
 
   private static readonly TENANT_INVOICE_FIELDS = `
     id subscription_id project_id tenant_id amount currency status
     provider billing_purpose charge_kind months_covered refunded_at external_payment_id
-    notes issued_at paid_at created_at updated_at
+    notes issued_at paid_at created_at updated_at pricing
   `;
 
   /** List-only invoice fields (joined tenant and plan). */
@@ -1748,6 +1748,13 @@ export class ApitoClient implements InjectedDBOperationInterface {
     if (!planTier) {
       throw new ValidationError('planTier is required');
     }
+    // Only sent when set, so the call still works on an engine without subscription_discount.
+    const withDiscount = params.subscriptionDiscount !== undefined;
+    if (withDiscount && !(Number(params.subscriptionDiscount) >= 0)) {
+      throw new ValidationError('subscriptionDiscount must be a number >= 0');
+    }
+    const discountVar = withDiscount ? '\n        $subscription_discount: Float' : '';
+    const discountArg = withDiscount ? '\n          subscription_discount: $subscription_discount' : '';
     const query = `
       mutation CreateTenantSubscription(
         $tenant_id: String!
@@ -1760,7 +1767,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
         $billing_purpose: String
         $billing_interval_months: Int
         $custom_monthly_amount: Float
-        $setup_amount: Float
+        $setup_amount: Float${discountVar}
         $price_override_reason: String
         $trial_days: Int
         $trial_ends_at: String
@@ -1781,7 +1788,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
           billing_purpose: $billing_purpose
           billing_interval_months: $billing_interval_months
           custom_monthly_amount: $custom_monthly_amount
-          setup_amount: $setup_amount
+          setup_amount: $setup_amount${discountArg}
           price_override_reason: $price_override_reason
           trial_days: $trial_days
           trial_ends_at: $trial_ends_at
@@ -1817,6 +1824,7 @@ export class ApitoClient implements InjectedDBOperationInterface {
       variables.custom_monthly_amount = params.customMonthlyAmount;
     }
     if (params.setupAmount !== undefined) variables.setup_amount = params.setupAmount;
+    if (withDiscount) variables.subscription_discount = params.subscriptionDiscount;
     const createOverride = (params.priceOverrideReason ?? '').trim();
     if (createOverride) variables.price_override_reason = createOverride;
     if (params.trialDays !== undefined) variables.trial_days = params.trialDays;

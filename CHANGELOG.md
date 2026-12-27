@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.1.0 — 2026-12-27
+
+**Needs engine v3.4.0** (subscriptions and invoices are read with the new fields).
+
+- `createTenantSubscription({ subscriptionDiscount })` sets the tenant's monthly discount in the same save. Without `customMonthlyAmount` and `amount`, the first invoice is (plan price − discount) × `billingIntervalMonths`; a custom monthly price wins over the discount. Sent only when set.
+- Subscriptions return `price_breakdown` and invoices return `pricing` (`SubscriptionPricing`: plan price, discount, price after discount, custom price, monthly, months, total). The values are kept when a custom price overrides them, so an invoice can show them.
+
 ## 6.0.0 — 2026-12-24
 
 **Needs engine v3.0.0.** The partner program moved out of the engine into `hc-partner-plugin` 1.0.0; the engine no longer has partner queries, mutations, arguments or fields.
