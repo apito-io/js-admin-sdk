@@ -251,6 +251,20 @@ if (login.token) {
 
 Runnable samples: `examples/users`, `examples/files` (set `APITO_BASE_URL`, `APITO_API_KEY`, `APITO_PROJECT_ID`).
 
+### Dates (DATE fields)
+
+DATE fields are stored as text, and older rows mix UTC (`…Z`), offsets (`…+06:00`) and date-only values. The engine compares them as instants; send it whole-day or instant bounds built with the SDK, and write with the business time zone:
+
+```ts
+import { apitoDayRange, formatApitoDate, parseApitoDate } from '@apito-io/js-admin-sdk';
+
+const tz = { timeZone: 'Asia/Dhaka' };
+const where = { date: { between: apitoDayRange('2026-12-01', '2026-12-31', tz) } };
+// ['2026-12-01T00:00:00+06:00', '2026-12-31T23:59:59+06:00']
+const value = formatApitoDate(new Date(), tz); // '2026-12-27T10:30:00+06:00'
+const shown = parseApitoDate(row.date, tz);    // Date, for any stored shape
+```
+
 ### Typed Operations
 
 For type-safe operations, use the `TypedOperations` class:
