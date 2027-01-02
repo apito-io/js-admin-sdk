@@ -283,10 +283,15 @@ export class ApitoStaffDataClient extends ApitoClient {
         resource: relatedModel,
         pageSize: 500,
       });
-    const results = relatedRows.filter((document) => {
-      const relation = readRelationIds(document.data ?? {}, sourceModel);
-      return relation.ids.includes(id);
-    });
+    // Generated list documents select a relation beside `data`, not inside it.
+    const results = relatedRows.filter(
+      (document) =>
+        readRelationIds(
+          document as unknown as UnknownRecord,
+          sourceModel,
+        ).ids.includes(id) ||
+        readRelationIds(document.data ?? {}, sourceModel).ids.includes(id),
+    );
 
     return { results, count: results.length };
   }

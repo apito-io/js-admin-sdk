@@ -1,7 +1,7 @@
 {
   "name": "@apito-io/js-admin-sdk",
-  "version": "6.2.0",
-  "description": "Admin JavaScript SDK for Apito GraphQL API \u2014 core, react headless, ui contracts",
+  "version": "6.2.1",
+  "description": "Admin JavaScript SDK for Apito GraphQL API — core, react headless, ui contracts",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",

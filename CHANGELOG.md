@@ -1,5 +1,9 @@
 # Changelog
 
+## 6.2.1 — 2027-01-02
+
+- **Fix: `ApitoStaffDataClient.getRelationDocuments` returned no child records for has_many relations.** Generated list documents select a relation beside `data`, not inside it, so the lookup that lists child rows matched nothing. Both places are now read.
+
 ## 6.2.0 — 2026-12-27
 
 Works with any engine; with open_driver's instant date comparison (engine release after v3.4.0) every stored shape filters correctly.

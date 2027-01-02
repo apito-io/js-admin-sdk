@@ -152,4 +152,46 @@ describe("verified staff data client", () => {
       /CAPABILITY_DENIED/,
     );
   });
+
+  it("finds has_many children by the relation generated list documents put on the row", async () => {
+    const client = new ApitoStaffDataClient({
+      graphqlUrl: "https://engine.example/secured/graphql",
+      bearerToken: "project-user-session",
+      projectId: "project-1",
+      tenantId: "tenant-1",
+      registry: {
+        ...registry,
+        getOneDocument: () =>
+          "query Order($id: String!) { order(id: $id) { id data { name } } }",
+        getListDocument: () =>
+          "query LineList($page: Int, $limit: Int) { lineList { id data { qty } order { id } } lineListCount }",
+        getListKey: () => "lineList",
+        getCountKey: () => "lineListCount",
+      },
+      fetcher: async (_input, init) => {
+        const { query } = JSON.parse(String(init?.body ?? "{}")) as { query: string };
+        if (query.includes("LineList")) {
+          return Response.json({
+            data: {
+              lineList: [
+                { id: "line-1", data: { qty: 2 }, order: { id: "order-1" } },
+                { id: "line-2", data: { qty: 5 }, order: { id: "order-2" } },
+              ],
+              lineListCount: 2,
+            },
+          });
+        }
+        return Response.json({ data: { order: { id: "order-1", data: { name: "First" } } } });
+      },
+    });
+
+    const related = await client.getRelationDocuments("order-1", {
+      model: "line",
+      to_model: "order",
+      relation_type: "has_many",
+    });
+
+    expect(related.results.map((row) => row.id)).toEqual(["line-1"]);
+    expect(related.count).toBe(1);
+  });
 });
